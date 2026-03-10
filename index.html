@@ -1,0 +1,3417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Reliable Handoff — Last Planner System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0e1a;--panel:#111827;--panel2:#1a2235;--border:#2a3a55;
+  --accent:#f59e0b;--accent2:#06b6d4;--green:#10b981;--red:#ef4444;
+  --text:#e2e8f0;--muted:#64748b;--orange:#fb923c;--purple:#a78bfa;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(245,158,11,.03)1px,transparent 1px),linear-gradient(90deg,rgba(245,158,11,.03)1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+.app{position:relative;z-index:1}
+
+/* ── HEADER ── */
+header{background:linear-gradient(135deg,#0d1525,#111827);border-bottom:2px solid var(--accent);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;gap:12px;flex-wrap:wrap}
+.logo{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:18px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);flex-shrink:0}
+.logo span{color:var(--text)}
+.hdr-center{display:flex;align-items:center;gap:10px;flex:1;justify-content:center}
+.phase-badge{font-family:'Space Mono',monospace;font-size:9px;padding:3px 10px;border:1px solid var(--accent);color:var(--accent);letter-spacing:2px;text-transform:uppercase;border-radius:2px;background:rgba(245,158,11,.1)}
+.phase-badge.exec{border-color:var(--green);color:var(--green);background:rgba(16,185,129,.1)}
+.user-badge{font-family:'Space Mono',monospace;font-size:9px;padding:3px 10px;border-radius:2px;letter-spacing:1px;display:flex;align-items:center;gap:6px}
+.user-badge.admin{border:1px solid var(--purple);color:var(--purple);background:rgba(167,139,250,.1)}
+.user-badge.trader{border:1px solid var(--accent2);color:var(--accent2);background:rgba(6,182,212,.1)}
+.hdr-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.hdr-btn{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:5px 12px;border-radius:3px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all .2s}
+.hdr-btn:hover{border-color:var(--text);color:var(--text)}
+.hdr-btn.danger{border-color:var(--red);color:var(--red)}.hdr-btn.danger:hover{background:var(--red);color:#fff}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0;animation:pulse-dot 2s ease infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
+.sync-dot.off{background:var(--muted);animation:none}
+
+/* ── LOGIN SCREEN ── */
+.login-screen{position:fixed;inset:0;background:var(--bg);z-index:500;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0}
+.login-screen.hidden{display:none}
+.login-box{background:var(--panel);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:8px;padding:32px 28px;width:400px;max-width:92vw}
+.login-title{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:22px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+.login-sub{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:1px;margin-bottom:24px}
+.login-field{margin-bottom:14px}
+.login-field label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-family:'Space Mono',monospace;letter-spacing:1px}
+.login-field input,.login-field select{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:9px 11px;font-size:13px;font-family:'Barlow',sans-serif;border-radius:3px;outline:none;transition:border-color .2s}
+.login-field input:focus,.login-field select:focus{border-color:var(--accent)}
+.login-error{font-size:11px;color:var(--red);font-family:'Space Mono',monospace;margin-bottom:10px;min-height:16px}
+.login-btn{width:100%;padding:10px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;letter-spacing:2px;text-transform:uppercase;border:none;border-radius:3px;cursor:pointer;background:var(--accent);color:#0a0e1a;transition:all .2s;margin-top:4px}
+.login-btn:hover{background:#fbbf24}
+.login-divider{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;text-align:center;margin:16px 0;letter-spacing:2px}
+.login-room-list{display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto}
+.room-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--panel2);border:1px solid var(--border);border-radius:4px;cursor:pointer;transition:all .15s;font-family:'Barlow Condensed',sans-serif;font-size:13px;letter-spacing:1px}
+.room-item:hover{border-color:var(--accent);background:rgba(245,158,11,.07)}
+.room-item .room-meta{font-size:9px;color:var(--muted);font-family:'Space Mono',monospace}
+
+/* ── LAYOUT ── */
+.main{display:grid;grid-template-columns:290px 1fr;min-height:calc(100vh - 52px)}
+.left-panel{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;max-height:calc(100vh - 52px);position:sticky;top:52px}
+.right-panel{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.panel-section{padding:14px 16px;border-bottom:1px solid var(--border)}
+.ptitle{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ptitle::before{content:'';width:12px;height:2px;background:var(--accent);flex-shrink:0}
+
+/* ── FORMS ── */
+.fr{margin-bottom:9px}
+.fr label{display:block;font-size:10px;color:var(--muted);margin-bottom:3px;font-family:'Space Mono',monospace}
+.fr input,.fr select{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:6px 9px;font-size:12px;font-family:'Barlow',sans-serif;border-radius:3px;outline:none;transition:border-color .2s}
+.fr input:focus,.fr select:focus{border-color:var(--accent)}
+.fr input[type=number]{-moz-appearance:textfield}
+.fr input[type=number]::-webkit-inner-spin-button{opacity:1}
+
+/* ── BUTTONS ── */
+.btn{width:100%;padding:8px 12px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;letter-spacing:2px;text-transform:uppercase;border:none;border-radius:3px;cursor:pointer;transition:all .2s}
+.btn-p{background:var(--accent);color:#0a0e1a}.btn-p:hover{background:#fbbf24}
+.btn-s{background:transparent;border:1px solid var(--border);color:var(--muted);margin-top:5px}.btn-s:hover{border-color:var(--text);color:var(--text)}
+.btn-g{background:var(--green);color:#0a0e1a;margin-top:5px}.btn-g:hover{background:#34d399}
+.btn-r{background:var(--red);color:#fff;margin-top:5px}.btn-r:hover{background:#f87171}
+.brow{display:flex;flex-direction:column;gap:4px}
+.hidden{display:none!important}
+
+/* ── ADMIN: TRADE USER ASSIGNMENTS ── */
+.trade-assign-list{display:flex;flex-direction:column;gap:6px}
+.trade-assign-row{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--panel2);border:1px solid var(--border);border-radius:4px}
+.trade-assign-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.trade-assign-name{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;flex:1;text-transform:uppercase}
+.trade-assign-input{flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:3px 6px;font-size:11px;font-family:'Space Mono',monospace;border-radius:2px;outline:none}
+.trade-assign-input:focus{border-color:var(--accent2)}
+
+/* ── USERS ONLINE ── */
+.users-online{display:flex;flex-direction:column;gap:4px}
+.user-pill{display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--panel2);border-radius:3px;font-size:11px;font-family:'Space Mono',monospace}
+.user-pill .udot{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.user-pill .ulabel{color:var(--muted)}
+.user-pill .uname{color:var(--text)}
+.user-pill .urole{font-size:8px;padding:1px 5px;border-radius:2px;letter-spacing:1px}
+.user-pill .urole.admin{background:rgba(167,139,250,.2);color:var(--purple)}
+.user-pill .urole.trader{background:rgba(6,182,212,.2);color:var(--accent2)}
+
+/* ── TARGET MODEL ── */
+#tm-panel{display:flex;flex-direction:column-reverse;gap:4px;max-height:240px;overflow-y:auto}
+.tm-layer{display:flex;gap:3px;align-items:center;padding:1px 0}
+.tm-lbl{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);width:22px;text-align:right;flex-shrink:0}
+.tm-chip{width:28px;height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px;border:2px solid rgba(255,255,255,.2);flex-shrink:0}
+.tm-chip.done{opacity:.25;filter:grayscale(1)}
+
+/* ── STATS ── */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.stat-card{background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:7px;text-align:center}
+.sv{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:900;line-height:1;color:var(--accent)}
+.sv.g{color:var(--green)}.sv.r{color:var(--red)}
+.sl{font-size:8px;color:var(--muted);margin-top:2px;font-family:'Space Mono',monospace}
+
+/* ── ERROR TABLE ── */
+.etw{overflow-x:auto;max-height:160px;overflow-y:auto}
+table.et{width:100%;border-collapse:collapse;font-size:10px}
+table.et th{background:var(--panel2);color:var(--muted);font-family:'Space Mono',monospace;font-size:7px;letter-spacing:1px;text-transform:uppercase;padding:4px 6px;border:1px solid var(--border);white-space:nowrap}
+table.et td{padding:4px 6px;border:1px solid var(--border);vertical-align:middle;line-height:1.3}
+table.et tr.eL{background:rgba(239,68,68,.08)}
+table.et tr.eC{background:rgba(245,158,11,.08)}
+table.et tr.eX{background:rgba(251,146,60,.08)}
+.eb{display:inline-block;padding:1px 4px;border-radius:2px;font-family:'Space Mono',monospace;font-size:7px;font-weight:700;letter-spacing:1px}
+.eb.L{background:rgba(239,68,68,.2);color:var(--red);border:1px solid var(--red)}
+.eb.C{background:rgba(245,158,11,.2);color:var(--accent);border:1px solid var(--accent)}
+.eb.X{background:rgba(251,146,60,.2);color:var(--orange);border:1px solid var(--orange)}
+.noerr{font-size:10px;color:var(--green);font-family:'Space Mono',monospace}
+
+/* ── SWIMLANE ── */
+.sl-wrap{background:var(--panel);border:1px solid var(--border);border-radius:6px;overflow:auto;max-height:calc(100vh - 120px)}
+.sl-hdr{display:flex;background:var(--panel2);border-bottom:2px solid var(--border);position:sticky;top:0;z-index:10}
+.sl-th{min-width:110px;width:110px;padding:8px 10px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);border-right:1px solid var(--border);flex-shrink:0;position:sticky;left:0;background:var(--panel2);z-index:11}
+.sl-wh{min-width:130px;width:130px;padding:7px 8px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:10px;letter-spacing:1px;color:var(--text);border-right:1px solid var(--border);text-align:center;flex-shrink:0}
+.sl-wh .wm{font-size:8px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:1px}
+.sl-wh.cur{background:rgba(245,158,11,.1);border-top:2px solid var(--accent)}
+.sl-wh.past{background:rgba(0,0,0,.18)}
+
+/* ── SEQUENCE ROW ── */
+.seq-row{display:flex;background:rgba(6,182,212,.03);border-bottom:1px solid var(--border)}
+.seq-lbl{min-width:110px;width:110px;padding:5px 10px;font-family:'Space Mono',monospace;font-size:7px;color:var(--accent2);border-right:1px solid var(--border);display:flex;align-items:center;flex-shrink:0;position:sticky;left:0;background:rgba(6,182,212,.03);z-index:5}
+.seq-cell{min-width:130px;width:130px;border-right:1px solid var(--border);padding:3px 5px;display:flex;flex-wrap:wrap;gap:2px;align-items:center;min-height:26px;flex-shrink:0}
+.seq-b{font-family:'Barlow Condensed',sans-serif;font-size:9px;font-weight:700;padding:1px 5px;border-radius:2px;letter-spacing:1px;display:inline-flex;align-items:center;gap:2px}
+.seq-a{font-size:9px;color:var(--muted)}
+
+/* ── TRADE ROWS ── */
+.sl-row{display:flex;border-bottom:1px solid var(--border)}
+.sl-row:last-child{border-bottom:none}
+.sl-row.my-trade{background:rgba(6,182,212,.03)}
+.tr-lbl{min-width:110px;width:110px;padding:8px 10px;border-right:1px solid var(--border);display:flex;flex-direction:column;justify-content:center;background:var(--panel2);flex-shrink:0;position:sticky;left:0;z-index:5}
+.tr-lbl.my-trade-lbl{background:#1a2a35;border-right:2px solid var(--accent2)}
+.tr-name{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:10px;letter-spacing:1px;text-transform:uppercase;display:flex;align-items:center;gap:4px}
+.tdot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.tr-user{font-size:8px;color:var(--accent2);font-family:'Space Mono',monospace;margin-top:1px;letter-spacing:.5px}
+
+/* ── WEEK CELLS ── */
+.wk-cell{min-width:130px;width:130px;border-right:1px solid var(--border);padding:4px;display:flex;flex-direction:column;gap:2px;min-height:80px;position:relative;transition:background .12s;flex-shrink:0}
+.wk-cell.editable{cursor:pointer}
+.wk-cell.locked{cursor:default}
+.wk-cell.readonly{cursor:default;opacity:.85}
+.wk-cell.overcap{background:rgba(239,68,68,.06)}
+.wk-cell.cur-wk{background:rgba(245,158,11,.05)}
+.wk-cell.past-wk{background:rgba(0,0,0,.15)}
+.wk-cell.suggest{background:rgba(6,182,212,.05);outline:2px dashed rgba(6,182,212,.35)}
+.wk-cell.drop-ok{outline:2px dashed rgba(245,158,11,.4)}
+.wk-cell.drop-ov{background:rgba(245,158,11,.15);outline:2px dashed var(--accent)}
+.wk-cell.editable:hover{background:rgba(245,158,11,.04)}
+
+/* ── PLACED BLOCKS ── */
+.pb{width:100%;min-height:28px;border-radius:3px;display:flex;align-items:center;gap:4px;padding:3px 5px;border:2px solid rgba(255,255,255,.1);position:relative;user-select:none;font-size:11px}
+.pb.draggable{cursor:grab}.pb.draggable:hover{transform:scale(1.02)}
+.pb.dragsrc{opacity:.3;border-style:dashed}
+.pb.xok{border-color:var(--green)}.pb.xfail{border-color:var(--red);opacity:.7}
+.pb.perr{border-color:var(--red);border-style:dashed;animation:ep .9s ease infinite}
+.pb.cerr{border-color:var(--accent);border-style:dashed}
+@keyframes ep{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)}50%{box-shadow:0 0 0 4px rgba(239,68,68,0)}}
+.pb-sh{font-size:13px;flex-shrink:0}
+.pb-info{flex:1;min-width:0}
+.pb-lyr{font-family:'Space Mono',monospace;font-size:6px;color:rgba(255,255,255,.4);line-height:1}
+.pb-nm{font-size:9px;font-family:'Barlow Condensed',sans-serif;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-rm{width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-size:9px;cursor:pointer;color:rgba(255,255,255,.25);flex-shrink:0;border-radius:2px}
+.pb-rm:hover{color:var(--red);background:rgba(239,68,68,.2)}
+.etag{position:absolute;top:1px;right:2px;font-size:7px;font-family:'Space Mono',monospace;font-weight:700;padding:0 2px;border-radius:1px;pointer-events:none}
+.etag.L{color:var(--red);background:rgba(239,68,68,.25)}
+.etag.C{color:var(--accent);background:rgba(245,158,11,.25)}
+.etag.X{color:var(--orange);background:rgba(251,146,60,.25)}
+.add-hint{display:flex;align-items:center;justify-content:center;border:1px dashed var(--border);border-radius:2px;height:22px;font-size:8px;color:var(--border);font-family:'Space Mono',monospace;cursor:pointer;transition:all .15s;margin-top:1px}
+.add-hint:hover{border-color:var(--accent);color:var(--accent)}
+.capbar{height:2px;background:rgba(255,255,255,.06);border-radius:2px;position:absolute;bottom:2px;left:4px;right:4px;overflow:hidden}
+.capfill{height:100%;border-radius:2px;transition:width .3s}
+
+/* ── PPC ROW ── */
+.ppc-row{display:flex;background:var(--panel2);border-top:2px solid var(--border)}
+.ppc-lbl{min-width:110px;width:110px;padding:6px 10px;font-family:'Space Mono',monospace;font-size:7px;color:var(--muted);border-right:1px solid var(--border);display:flex;align-items:center;flex-shrink:0;position:sticky;left:0;background:var(--panel2);z-index:5}
+.ppc-cell{min-width:130px;width:130px;border-right:1px solid var(--border);padding:4px 6px;flex-shrink:0}
+.ppc-bg{height:5px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden;margin-bottom:1px}
+.ppc-fill{height:100%;border-radius:3px;transition:width .5s}
+.ppc-v{font-family:'Space Mono',monospace;font-size:7px;color:var(--text);text-align:center}
+.ppc-ml{font-size:6px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:1px;letter-spacing:.5px}
+
+/* ── BANNERS ── */
+.fbanner,.ebanner{padding:7px 10px;font-family:'Space Mono',monospace;font-size:8px;letter-spacing:1px;text-align:center;border-radius:3px;border:1px solid;margin-bottom:4px}
+.fbanner{color:var(--accent2);border-color:var(--accent2);background:rgba(6,182,212,.1)}
+.ebanner{color:var(--green);border-color:var(--green);background:rgba(16,185,129,.1)}
+.rbanner{color:var(--muted);border-color:var(--border);background:var(--panel2);font-size:9px;margin-bottom:0}
+
+/* ── MODAL ── */
+.mover{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(4px);z-index:300;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.mover.on{opacity:1;pointer-events:all}
+.mbox{background:var(--panel);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:6px;padding:18px;width:720px;max-width:96vw;max-height:92vh;overflow-y:auto;transform:translateY(14px);transition:transform .2s;display:flex;flex-direction:column;gap:12px}
+.mover.on .mbox{transform:translateY(0)}
+.mtitle{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:16px;letter-spacing:2px;text-transform:uppercase;color:var(--accent)}
+.mbody{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mcol{display:flex;flex-direction:column;gap:7px}
+.msub{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;justify-content:space-between}
+.ltbtn{font-size:8px;padding:2px 7px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:2px;cursor:pointer;font-family:'Space Mono',monospace}
+.ltbtn.on{border-color:var(--accent2);color:var(--accent2);background:rgba(6,182,212,.1)}
+#modal-tm{display:flex;flex-direction:column-reverse;gap:3px;background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:7px;max-height:240px;overflow-y:auto}
+.ml-row{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+.ml-lbl{font-family:'Space Mono',monospace;font-size:7px;color:var(--muted);width:20px;text-align:right;flex-shrink:0}
+.mc{width:30px;height:30px;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;border:2px solid rgba(255,255,255,.1);flex-shrink:0;transition:transform .1s}
+.mc.hl{border-color:rgba(255,255,255,.4);transform:scale(1.08)}
+.mc.av{box-shadow:0 0 0 2px var(--accent),0 0 6px rgba(245,158,11,.3)}
+.mc.dn{opacity:.2;filter:grayscale(1)}
+.mc-ln{font-size:5px;font-family:'Space Mono',monospace;color:rgba(255,255,255,.4);line-height:1;margin-top:1px}
+.modal-hint{font-size:8px;color:var(--muted);font-family:'Space Mono',monospace;line-height:1.8;background:var(--panel2);border:1px solid var(--border);border-radius:3px;padding:7px}
+.bopts{display:flex;flex-direction:column;gap:4px;max-height:290px;overflow-y:auto}
+.bopt{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:3px;border:2px solid var(--border);background:var(--panel2);cursor:pointer;transition:all .15s}
+.bopt:hover{border-color:var(--accent);background:rgba(245,158,11,.07)}
+.bopt.sel{border-color:var(--accent);background:rgba(245,158,11,.15)}
+.bopt-sh{font-size:18px;flex-shrink:0;width:26px;text-align:center}
+.bopt-info{flex:1}
+.bopt-nm-row{display:flex;align-items:center;gap:5px}
+.bopt-nm{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:1px}
+.bopt-dt{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);margin-top:1px}
+.bopt-st{font-size:12px;flex-shrink:0}
+.bopt-lyr-badge{display:inline-block;font-family:'Space Mono',monospace;font-size:7px;font-weight:700;padding:1px 4px;border-radius:2px;letter-spacing:1px;flex-shrink:0}
+.macts{display:flex;gap:7px}
+.macts .btn{flex:1}
+.sel-info{font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:4px;min-height:15px}
+
+/* ── VARIABILITY ── */
+.varalert{position:fixed;top:60px;right:16px;width:270px;background:var(--panel);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:11px;z-index:250;transform:translateX(115%);transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+.varalert.on{transform:translateX(0)}
+.vt{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+.vb{font-size:11px;line-height:1.5}
+
+/* ── WEEK REPORT ── */
+.wkr{position:fixed;inset:0;background:rgba(0,0,0,.82);backdrop-filter:blur(6px);z-index:400;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s}
+.wkr.on{opacity:1;pointer-events:all}
+.rc{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:22px;width:680px;max-width:96vw;max-height:92vh;overflow-y:auto}
+.rtitle{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:22px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:14px;text-align:center}
+.rmets{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:14px}
+.rmet{background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:10px;text-align:center}
+.rmet .v{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;line-height:1}
+.rmet .l{font-size:7px;font-family:'Space Mono',monospace;color:var(--muted);margin-top:2px;letter-spacing:1px}
+table.ret{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:12px}
+table.ret th{background:var(--panel2);color:var(--muted);font-family:'Space Mono',monospace;font-size:7px;letter-spacing:1px;padding:4px 6px;border:1px solid var(--border);text-transform:uppercase}
+table.ret td{padding:4px 6px;border:1px solid var(--border);vertical-align:middle}
+
+/* ── WIN ── */
+.win{position:fixed;inset:0;background:var(--bg);z-index:600;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .5s;overflow-y:auto}
+.win.on{opacity:1;pointer-events:all}
+.wt{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:48px;letter-spacing:6px;text-transform:uppercase;color:var(--accent);text-align:center;animation:wg 2s ease-in-out infinite}
+/* Report panel */
+.rpt-wrap{max-width:900px;width:100%;margin:0 auto;padding:28px 24px 60px}
+.rpt-header{text-align:center;padding:32px 0 20px;border-bottom:2px solid var(--accent);margin-bottom:28px}
+.rpt-title{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:38px;letter-spacing:5px;text-transform:uppercase;color:var(--accent)}
+.rpt-sub{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px;margin-top:6px}
+.rpt-section{margin-bottom:26px}
+.rpt-section-title{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:12px}
+.rpt-kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.rpt-kpi{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px 14px;text-align:center}
+.rpt-kpi-val{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:28px;color:var(--accent)}
+.rpt-kpi-lbl{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:1px;margin-top:3px;text-transform:uppercase}
+.rpt-kpi.green .rpt-kpi-val{color:var(--green)}
+.rpt-kpi.red .rpt-kpi-val{color:var(--red)}
+.rpt-kpi.blue .rpt-kpi-val{color:var(--accent2)}
+.rpt-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px}
+.rpt-table th{background:var(--panel2);color:var(--muted);font-family:'Space Mono',monospace;font-size:8px;letter-spacing:1px;text-transform:uppercase;padding:6px 10px;border:1px solid var(--border);text-align:left}
+.rpt-table td{padding:6px 10px;border:1px solid var(--border);color:var(--text);vertical-align:top}
+.rpt-table tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+.rpt-table .num{text-align:right;font-family:'Space Mono',monospace;font-size:10px}
+.rpt-rec{background:var(--panel);border-left:3px solid var(--accent);border-radius:0 4px 4px 0;padding:10px 14px;margin-bottom:8px;font-size:12px;line-height:1.6}
+.rpt-rec-title{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;color:var(--accent);margin-bottom:3px;letter-spacing:1px}
+.rpt-rec.green{border-color:var(--green)}.rpt-rec.green .rpt-rec-title{color:var(--green)}
+.rpt-rec.red{border-color:var(--red)}.rpt-rec.red .rpt-rec-title{color:var(--red)}
+.rpt-rec.blue{border-color:var(--accent2)}.rpt-rec.blue .rpt-rec-title{color:var(--accent2)}
+.rpt-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:20px 0 10px}
+/* Model editor */
+.me-summary{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);margin-bottom:8px;padding:5px 7px;background:var(--panel2);border-radius:3px;line-height:1.8}
+.me-layer{border:1px solid var(--border);border-radius:5px;margin-bottom:8px;overflow:hidden}
+.me-layer-hdr{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:var(--panel2);border-bottom:1px solid var(--border)}
+.me-lbl{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;letter-spacing:1px;color:var(--accent)}
+.me-total{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted)}
+.me-del-layer{font-size:9px;padding:2px 7px;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:3px;cursor:pointer}
+.me-del-layer:hover{border-color:var(--red);color:var(--red)}
+.me-trade-rows{padding:5px 8px;display:flex;flex-direction:column;gap:5px}
+.me-trade-row{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:7px}
+.me-trade-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.me-trade-name{font-size:10px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-stepper{display:flex;align-items:center}
+.me-btn{width:26px;height:26px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0;transition:all .15s}
+.me-btn:first-child{border-radius:4px 0 0 4px;border-right:none}
+.me-btn:last-child{border-radius:0 4px 4px 0;border-left:none}
+.me-btn:hover:not(:disabled){background:var(--panel);border-color:var(--accent);color:var(--accent)}
+.me-btn.minus:hover:not(:disabled){border-color:var(--red);color:var(--red)}
+.me-btn:disabled{opacity:.25;cursor:default}
+.me-count{min-width:34px;text-align:center;font-family:'Space Mono',monospace;font-size:12px;font-weight:700;border:1px solid var(--border);padding:0 4px;height:26px;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:color .15s}
+.me-count.zero{color:var(--border)}
+.me-add-layer-btn{width:100%;padding:7px;border:1px dashed var(--border);background:transparent;color:var(--muted);border-radius:4px;cursor:pointer;font-size:10px;font-family:'Space Mono',monospace;margin-top:2px;letter-spacing:1px;transition:all .15s}
+.me-add-layer-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(245,158,11,.05)}
+/* Report swimlane */
+.rsl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:5px;background:var(--panel)}
+.rsl-hdr{display:flex;min-width:max-content}
+.rsl-th{width:90px;min-width:90px;font-family:'Space Mono',monospace;font-size:7px;color:var(--muted);padding:5px 6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:1px;flex-shrink:0}
+.rsl-wh{min-width:64px;width:64px;font-family:'Space Mono',monospace;font-size:8px;color:var(--text);padding:4px 4px 2px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);text-align:center;flex-shrink:0}
+.rsl-wh.past{color:var(--muted);background:rgba(255,255,255,.02)}
+.rsl-row{display:flex;min-width:max-content;border-bottom:1px solid var(--border)}
+.rsl-row:last-child{border-bottom:none}
+.rsl-lbl{width:90px;min-width:90px;padding:4px 6px;border-right:1px solid var(--border);font-size:9px;flex-shrink:0;display:flex;flex-direction:column;justify-content:center}
+.rsl-cell{min-width:64px;width:64px;border-right:1px solid var(--border);padding:2px 3px;display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start;flex-shrink:0;min-height:28px;position:relative}
+.rsl-cell.past{background:rgba(255,255,255,.015)}
+.rsl-blk{font-size:11px;line-height:1;padding:2px 3px;border-radius:3px;border:1px solid;display:inline-block}
+.rsl-blk.ok{opacity:1}.rsl-blk.fail{opacity:.5;text-decoration:line-through}
+.rsl-blk.blk{opacity:.35;filter:grayscale(.6)}
+.rsl-blk.frozen{opacity:.4;border-style:dashed}
+.rsl-ppc{display:flex;min-width:max-content}
+.rsl-ppc-cell{min-width:64px;width:64px;border-right:1px solid var(--border);padding:3px 4px;font-family:'Space Mono',monospace;font-size:7px;text-align:center;flex-shrink:0}
+.rsl-cap{height:2px;border-radius:1px;margin-top:2px}
+/* Report target model */
+.rtm-wrap{display:flex;flex-direction:column;gap:4px}
+.rtm-layer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rtm-lbl{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);width:28px;text-align:right;flex-shrink:0}
+.rtm-chip{font-size:13px;padding:4px 7px;border-radius:4px;border:1px solid;display:inline-block}
+.rtm-chip.done{opacity:.5}
+@keyframes wg{0%,100%{text-shadow:0 0 30px rgba(245,158,11,.5)}50%{text-shadow:0 0 80px rgba(245,158,11,.9)}}
+.ws{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);text-align:center;letter-spacing:2px;line-height:2.2}
+
+/* ── LOADING ── */
+.loading-overlay{position:fixed;inset:0;background:rgba(10,14,26,.85);z-index:700;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.loading-overlay.hidden{display:none}
+.loading-spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:2px}
+
+/* Mode selector */
+.mode-opt{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border:2px solid var(--border);border-radius:4px;cursor:pointer;transition:all .15s;background:var(--panel2)}
+.mode-opt.active{border-color:var(--accent);background:rgba(245,158,11,.07)}
+.mode-opt input[type=radio]{margin-top:3px;accent-color:var(--accent);flex-shrink:0;cursor:pointer}
+.mode-opt-body{flex:1}
+.mode-opt-title{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;letter-spacing:1px;color:var(--text)}
+.mode-opt-desc{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);margin-top:2px;line-height:1.5}
+.mode-badge{font-family:'Space Mono',monospace;font-size:8px;padding:2px 7px;border-radius:2px;letter-spacing:1px;font-weight:700}
+.mode-badge.level{background:rgba(167,139,250,.15);color:var(--purple);border:1px solid var(--purple)}
+.mode-badge.sequential{background:rgba(6,182,212,.15);color:var(--accent2);border:1px solid var(--accent2)}
+
+.replan-badge{background:rgba(239,68,68,.2)!important;color:var(--red)!important;border:1px solid var(--red)!important}
+.replan-locked{opacity:.35;pointer-events:none;background:rgba(0,0,0,.15)!important}
+.replan-open{outline:2px dashed var(--accent);outline-offset:-2px}
+
+/* Block tray for replanning */
+.block-tray{background:var(--panel2);border:2px dashed var(--accent);border-radius:6px;padding:10px 12px;margin-top:8px}
+.block-tray-title{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:10px;letter-spacing:2px;color:var(--accent);text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.block-tray-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:32px}
+.tray-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:4px;border:1.5px solid;font-size:11px;cursor:grab;font-family:'Barlow Condensed',sans-serif;font-weight:700;letter-spacing:.5px;user-select:none;transition:transform .1s,box-shadow .1s}
+.tray-chip:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.tray-chip:active{cursor:grabbing;transform:scale(.95)}
+.tray-chip.dragging{opacity:.4}
+.tray-empty{font-family:'Space Mono',monospace;font-size:9px;color:var(--green);padding:4px}
+
+/* Recovery actions */
+.recovery-box{margin-top:14px;border:2px solid var(--red);border-radius:6px;padding:14px;background:rgba(239,68,68,.05)}
+.recovery-title{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--red);margin-bottom:4px;display:flex;align-items:center;gap:7px}
+.recovery-sub{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:12px;line-height:1.6}
+.recovery-opts{display:flex;flex-direction:column;gap:7px}
+.rec-opt{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:2px solid var(--border);border-radius:5px;cursor:pointer;transition:all .15s;background:var(--panel2)}
+.rec-opt:hover{border-color:var(--accent);background:rgba(245,158,11,.06)}
+.rec-opt.active{border-color:var(--accent);background:rgba(245,158,11,.1)}
+.rec-opt input[type=radio]{margin-top:3px;accent-color:var(--accent);flex-shrink:0;cursor:pointer}
+.rec-opt-body{flex:1}
+.rec-opt-title{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;letter-spacing:1px;color:var(--text)}
+.rec-opt-desc{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);margin-top:2px;line-height:1.5}
+.rec-rel-row{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;background:var(--panel2);border:1px solid var(--border);border-radius:4px;display:none}
+.rec-rel-row.show{display:flex}
+.recovery-btn{margin-top:12px;width:100%;padding:10px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;letter-spacing:2px;text-transform:uppercase;border:none;border-radius:3px;cursor:pointer;background:var(--accent);color:#0a0e1a;transition:all .2s}
+.recovery-btn:hover{background:#fbbf24}
+
+/* Range slider */
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--border);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer;border:none}
+
+/* Thin scrollbar for panels */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+
+/* Thick, prominent scrollbar for the swimlane horizontal scroll */
+.sl-wrap::-webkit-scrollbar{width:10px;height:14px}
+.sl-wrap::-webkit-scrollbar-track{background:var(--panel2);border-radius:4px;margin:2px}
+.sl-wrap::-webkit-scrollbar-thumb{background:var(--accent);border-radius:6px;border:2px solid var(--panel2)}
+.sl-wrap::-webkit-scrollbar-thumb:hover{background:#fbbf24}
+.sl-wrap::-webkit-scrollbar-corner{background:var(--panel2)}
+/* Firefox */
+.sl-wrap{scrollbar-width:auto;scrollbar-color:var(--accent) var(--panel2)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- LOADING -->
+<div class="loading-overlay hidden" id="loading">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loading-text">SYNCING…</div>
+</div>
+
+<!-- LOGIN SCREEN -->
+<div class="login-screen" id="login-screen">
+  <div class="login-box">
+    <div class="login-title">The Reliable Handoff</div>
+    <div class="login-sub">LAST PLANNER SYSTEM · PULL PLANNING GAME</div>
+
+    <div class="login-field">
+      <label>Your Name</label>
+      <input type="text" id="l-name" placeholder="e.g. Alice" maxlength="30">
+    </div>
+    <div class="login-field">
+      <label>Role</label>
+      <select id="l-role">
+        <option value="admin">Admin (manage game + all trades)</option>
+        <option value="trader">Trade User (edit assigned trade only)</option>
+      </select>
+    </div>
+    <div class="login-field">
+      <label>Game Room Code</label>
+      <input type="text" id="l-room" placeholder="e.g. PROJ-01" maxlength="20" style="text-transform:uppercase">
+    </div>
+    <div class="login-error" id="l-err"></div>
+    <button class="login-btn" onclick="doLogin()">Join / Create Room →</button>
+
+    <div class="login-divider">── OR JOIN EXISTING ROOM ──</div>
+    <div class="login-room-list" id="room-list">
+      <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;text-align:center;padding:8px">Loading rooms…</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<header>
+  <div class="logo">Reliable <span>Handoff</span></div>
+  <div class="hdr-center">
+    <div id="pbadge" class="phase-badge">⬤ SETUP</div>
+    <div id="room-badge" style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px"></div>
+  </div>
+  <div class="hdr-actions">
+    <span class="sync-dot off" id="sync-dot" title="Sync status"></span>
+    <div id="user-badge" class="user-badge admin"></div>
+    <button class="hdr-btn" onclick="doSyncNow()" title="Sync now">↺ Sync</button>
+    <button class="hdr-btn danger" onclick="doLogout()">Leave</button>
+  </div>
+</header>
+
+<div class="main">
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <!-- SETUP (admin only) -->
+    <div class="panel-section" id="setup-section">
+      <div class="ptitle">Game Setup <span style="font-size:8px;color:var(--purple);font-family:'Space Mono',monospace">ADMIN</span></div>
+      <div class="fr"><label>Total Blocks</label><input type="number" id="i-b" value="12" min="4" max="120"></div>
+      <div class="fr"><label>Number of Weeks (1–99)</label><input type="number" id="i-w" value="4" min="1" max="99"></div>
+      <div class="fr"><label>Number of Trades (1–10)</label>
+        <select id="i-t">
+          <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option>
+          <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+          <option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+        </select>
+      </div>
+      <div class="fr"><label>Max Capacity / Week</label><input type="number" id="i-c" value="6" min="1" max="50"></div>
+      <div class="fr">
+        <label>Reliability % <span id="rel-val" style="color:var(--accent);font-weight:700">80%</span></label>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+          <input type="range" id="i-rel" min="10" max="100" step="5" value="80"
+            oninput="document.getElementById('rel-val').textContent=this.value+'%'"
+            style="flex:1;accent-color:var(--accent);cursor:pointer;height:4px">
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px">
+          <span>10% (high risk)</span><span>100% (no failures)</span>
+        </div>
+      </div>
+      <div class="fr">
+        <label>Playing Mode</label>
+        <div style="display:flex;flex-direction:column;gap:5px;margin-top:4px">
+          <label class="mode-opt active" id="mode-opt-1" onclick="setModeActive(1)">
+            <input type="radio" name="i-mode" id="i-mode-1" value="level" checked>
+            <div class="mode-opt-body">
+              <div class="mode-opt-title">Mode 1 — Level by Level</div>
+              <div class="mode-opt-desc">Plan layer by layer (L1 first, then L2…). Each full layer must be placed in earlier weeks before the next layer begins.</div>
+            </div>
+          </label>
+          <label class="mode-opt" id="mode-opt-2" onclick="setModeActive(2)">
+            <input type="radio" name="i-mode" id="i-mode-2" value="sequential">
+            <div class="mode-opt-body">
+              <div class="mode-opt-title">Mode 2 — Sequential Weeks</div>
+              <div class="mode-opt-desc">Pull plan right to left. Mix blocks from multiple layers within a week (≤ max capacity/week). L(N) blocks must be in the same or earlier week as L(N+1). Execution automatically sequences L1 → L2 → L3 within each week.</div>
+            </div>
+          </label>
+        </div>
+      </div>
+      <button class="btn btn-p" onclick="doGenerate()">▶ Generate Game</button>
+    </div>
+
+    <!-- MODEL EDITOR (admin, planning phase only) -->
+    <div class="panel-section hidden" id="model-editor-section">
+      <div class="ptitle" style="cursor:pointer" onclick="toggleModelEditor()">
+        Edit Target Model
+        <span style="font-size:8px;color:var(--purple);font-family:'Space Mono',monospace">ADMIN</span>
+        <span id="me-toggle-icon" style="margin-left:auto;font-size:10px;color:var(--muted)">▼ collapse</span>
+      </div>
+      <div id="me-body">
+        <div class="me-summary" id="me-summary">—</div>
+        <div id="me-layers"></div>
+        <button class="me-add-layer-btn" onclick="meAddLayer()">+ ADD LAYER</button>
+      </div>
+    </div>
+
+    <!-- TRADE–USER ASSIGNMENTS (admin only) -->
+    <div class="panel-section hidden" id="assign-section">
+      <div class="ptitle" style="cursor:pointer" onclick="toggleAssignPanel()">
+        Trade Assignments <span style="font-size:8px;color:var(--purple);font-family:'Space Mono',monospace">ADMIN</span>
+        <span id="assign-toggle-icon" style="margin-left:auto;font-size:10px;color:var(--muted)">▶ expand</span>
+      </div>
+      <div id="assign-body" class="hidden">
+        <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:8px;line-height:1.6">
+          Optional — leave blank to play as Admin across all trades.
+        </div>
+        <div class="trade-assign-list" id="assign-list"></div>
+        <button class="btn btn-s" style="margin-top:8px" onclick="doSaveAssignments()">💾 Save Assignments</button>
+      </div>
+    </div>
+
+    <!-- USERS ONLINE -->
+    <div class="panel-section">
+      <div class="ptitle">Users Online</div>
+      <div class="users-online" id="users-online">
+        <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace">—</div>
+      </div>
+    </div>
+
+    <!-- TARGET MODEL -->
+    <div class="panel-section">
+      <div class="ptitle">Target Model — "Should"</div>
+      <div id="tm-panel"></div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="panel-section">
+      <div class="ptitle">Controls</div>
+      <div class="brow hidden" id="ctrl-plan">
+        <button class="btn btn-s" onclick="doValidate()">🔍 Validate Plan</button>
+        <button class="btn btn-p" onclick="doFreeze()">🔒 Freeze Plan</button>
+        <button class="btn btn-s" onclick="doRestartPlanning()" style="border-color:var(--orange);color:var(--orange)" title="Clear all placed blocks and restart planning with the same model">↺ Restart Planning</button>
+      </div>
+      <div class="brow hidden" id="ctrl-freeze">
+        <div class="fbanner">PLAN FROZEN — REVIEW</div>
+        <button class="btn btn-s" onclick="doUnfreeze()">✏ Edit Plan</button>
+        <button class="btn btn-g" onclick="doStartExec()">▶ Run Execution</button>
+        <button class="btn btn-s" onclick="doRestartPlanning()" style="border-color:var(--orange);color:var(--orange);margin-top:4px" title="Clear all placed blocks and restart planning with the same model">↺ Restart Planning</button>
+      </div>
+      <div class="brow hidden" id="ctrl-exec">
+        <div class="ebanner">EXECUTING — WEEK <span id="ew">1</span></div>
+        <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;text-align:center;margin-bottom:4px">Reliability: <span id="rel-display" style="color:var(--accent)">—</span></div>
+        <button class="btn btn-g" onclick="doRunWeek()">⏭ Execute Week <span id="ewb">1</span></button>
+      </div>
+      <div class="brow hidden" id="ctrl-replan">
+        <div class="ebanner" style="background:rgba(239,68,68,.15);color:var(--red);border-color:var(--red)">⚠ REPLANNING — FROM WK <span id="rp-wk">2</span></div>
+        <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin:4px 0 6px;text-align:center;line-height:1.6">Drag blocks from tray below<br>onto weeks <span id="rp-wk2" style="color:var(--accent)">2</span> onward</div>
+        <button class="btn btn-s" onclick="doValidate()" style="margin-bottom:4px">🔍 Validate</button>
+        <button class="btn btn-p" onclick="doConfirmReplan()">✅ Confirm Replan</button>
+      </div>
+      <div class="brow hidden" id="ctrl-done">
+        <div class="ebanner">PROJECT COMPLETE!</div>
+      </div>
+      <div class="brow hidden" id="ctrl-readonly">
+        <div class="rbanner">Waiting for Admin to set up game…</div>
+      </div>
+      <button class="btn btn-s" onclick="doSyncNow()" style="margin-top:6px">↺ Refresh / Sync</button>
+    </div>
+
+    <!-- STATS -->
+    <div class="panel-section">
+      <div class="ptitle">Statistics <span id="mode-stat-badge" style="font-size:7px;font-family:Space Mono,monospace;padding:1px 5px;border-radius:2px"></span></div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="sv" id="s-pl">0</div><div class="sl">Planned</div></div>
+        <div class="stat-card"><div class="sv g" id="s-ex">0</div><div class="sl">Executed</div></div>
+        <div class="stat-card"><div class="sv" id="s-pc">—</div><div class="sl">PPC %</div></div>
+        <div class="stat-card"><div class="sv r" id="s-er">0</div><div class="sl">Errors</div></div>
+      </div>
+      <div style="margin-top:6px;display:flex;align-items:center;gap:6px;font-size:9px;font-family:'Space Mono',monospace;color:var(--muted)">
+        Mode: <span id="s-mode" class="mode-badge level" style="margin-left:2px">Level</span>
+      </div>
+    </div>
+
+    <!-- ERROR LOG -->
+    <div class="panel-section">
+      <div class="ptitle">Error Log</div>
+      <div class="etw" id="etw"><span class="noerr">No errors detected.</span></div>
+    </div>
+
+  </div><!-- /left -->
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel" id="rp">
+    <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);text-align:center;margin-top:80px;line-height:2.4">
+      Waiting for Admin to generate the game…
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK TRAY (replanning mode) -->
+<div class="block-tray hidden" id="block-tray" style="position:fixed;bottom:0;left:0;right:0;z-index:200;margin:0;border-radius:8px 8px 0 0;max-height:160px;overflow-y:auto;border-bottom:none">
+  <div class="block-tray-title">
+    <span>⚠ UNCOMPLETED BLOCKS — Drag onto swimlane (Wk <span id="tray-wk">2</span> onward)</span>
+    <span id="tray-count" style="margin-left:auto;font-size:9px;color:var(--muted);font-family:'Space Mono',monospace"></span>
+  </div>
+  <div class="block-tray-chips" id="tray-chips"></div>
+</div>
+
+<!-- BLOCK MODAL -->
+<div class="mover" id="bmodal">
+  <div class="mbox">
+    <div class="mtitle">Place Block — <span id="m-trname" style="font-weight:400;font-size:13px"></span> · Week <span id="m-wk"></span></div>
+    <div class="mbody">
+      <div class="mcol">
+        <div class="msub">Target Model Reference
+          <button class="ltbtn" id="ltbtn" onclick="toggleLyr()">Show L#</button>
+        </div>
+        <div id="modal-tm"></div>
+        <div class="modal-hint" id="modal-hint-txt">🟡 Glowing = available<br>Dim = already placed<br>L# = layer (toggle above)</div>
+      </div>
+      <div class="mcol">
+        <div class="msub">Select Block to Place
+          <button class="ltbtn" id="ltbtn2" onclick="toggleLyrOpts()">Show L#</button>
+        </div>
+        <div class="bopts" id="bopts"></div>
+        <div class="sel-info" id="sel-info">Select a block from the list</div>
+      </div>
+    </div>
+    <div class="macts">
+      <button class="btn btn-s" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-p" id="place-btn" onclick="placeBlock()">Place Block ↓</button>
+    </div>
+  </div>
+</div>
+
+<!-- VARIABILITY -->
+<div class="varalert" id="varalert"><div class="vt">⚠ Variability Event</div><div class="vb" id="vb"></div></div>
+
+<!-- WEEK REPORT -->
+<div class="wkr" id="wkr">
+  <div class="rc">
+    <div class="rtitle" id="rtitle">Week Report</div>
+    <div class="rmets" id="rmets"></div>
+    <div id="rerr"></div>
+
+    <!-- RECOVERY ACTIONS — shown only when there are failures -->
+    <div class="recovery-box hidden" id="recovery-box">
+      <div class="recovery-title">⚠ Failures Detected — Recovery Action Required</div>
+      <div class="recovery-sub" id="recovery-sub">One or more blocks failed this week. Choose how to respond:</div>
+      <div class="recovery-opts">
+
+        <div class="rec-opt active" id="rec-opt-1" onclick="selectRecovery(1)">
+          <input type="radio" name="rec-action" value="replan" checked>
+          <div class="rec-opt-body">
+            <div class="rec-opt-title">1 — Replan Uncompleted Blocks</div>
+            <div class="rec-opt-desc">Only failed &amp; unplaced blocks are returned to the swimlane for replanning from the current week forward. Completed blocks stay intact. Optionally improve reliability for remaining weeks.</div>
+            <div class="rec-rel-row show" id="rec-rel-row" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;padding:7px 9px;background:var(--panel2);border:1px solid var(--border);border-radius:3px">
+              <!-- Weeks to extend -->
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;white-space:nowrap;flex:1">Extra weeks to add for replan:</span>
+                <input type="number" id="rec-extend-weeks" min="1" max="52" value="2"
+                  style="width:60px;background:var(--bg);border:1px solid var(--accent);color:var(--accent);padding:4px 6px;font-family:'Space Mono',monospace;font-size:12px;font-weight:700;border-radius:3px;text-align:center;outline:none"
+                  oninput="this.value=Math.max(1,Math.min(52,parseInt(this.value)||1))">
+                <span style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace">wks</span>
+              </div>
+              <!-- Reliability slider -->
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;white-space:nowrap;flex:1">Improve reliability (optional):</span>
+                <input type="range" id="rec-rel-slider" min="10" max="100" step="5" value="80"
+                  oninput="document.getElementById('rec-rel-val').textContent=this.value+'%'"
+                  style="width:90px;accent-color:var(--accent);cursor:pointer">
+                <span id="rec-rel-val" style="font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);font-weight:700;min-width:36px">80%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rec-opt" id="rec-opt-2" onclick="selectRecovery(2)">
+          <input type="radio" name="rec-action" value="nothing">
+          <div class="rec-opt-body">
+            <div class="rec-opt-title">2 — Do Nothing</div>
+            <div class="rec-opt-desc">Accept the failures, continue to the next week with the current plan unchanged.</div>
+          </div>
+        </div>
+
+      </div>
+      <button class="recovery-btn" onclick="applyRecovery()">Apply Recovery Action →</button>
+    </div>
+
+    <!-- CONTINUE — shown for clean weeks or after recovery is applied -->
+    <button class="btn btn-p" id="continue-btn" onclick="closeReport()" style="margin-top:12px">Continue →</button>
+  </div>
+</div>
+
+<!-- WIN -->
+<div class="win" id="winscr">
+  <div class="rpt-wrap" id="rpt-content">
+    <!-- populated by buildReport() -->
+  </div>
+</div>
+
+</div><!-- /app -->
+
+<script>
+// ══════════════════════════════════════════════════════
+//  CONSTANTS
+// ══════════════════════════════════════════════════════
+const TRADE_DEFS = [
+  {name:'Concrete',  color:'#94a3b8',short:'CON'},{name:'Steel',    color:'#60a5fa',short:'STL'},
+  {name:'MEP',       color:'#a78bfa',short:'MEP'},{name:'Finishing',color:'#fb923c',short:'FIN'},
+  {name:'Electrical',color:'#fbbf24',short:'ELC'},{name:'Plumbing', color:'#34d399',short:'PLM'},
+  {name:'Carpentry', color:'#f472b6',short:'CRP'},{name:'Roofing',  color:'#e879f9',short:'ROF'},
+  {name:'HVAC',      color:'#22d3ee',short:'HVC'},{name:'Painting', color:'#f97316',short:'PNT'},
+];
+const SHAPES      = ['■','▲','●','◆','▼','★','⬟','⬡'];
+const SHAPE_NAMES = ['Square','Triangle','Circle','Diamond','Down-Tri','Star','Hexagon','Hex-Alt'];
+const VARI_EVENTS = [
+  {name:'Weather Delay',     desc:'Severe weather halts outdoor work.',  impact:'fail1'},
+  {name:'Missing Material',  desc:'Key materials not arrived on site.',  impact:'fail1'},
+  {name:'Labor Shortage',    desc:'Crew absent — two blocks fail.',      impact:'fail2'},
+  {name:'Inspection Hold',   desc:'Non-compliance found. Block redone.', impact:'fail1'},
+  {name:'Equipment Failure', desc:'Critical equipment breaks down.',     impact:'fail1'},
+  {name:'Subcontractor Late',desc:'Sub no-show. Handoff delayed.',       impact:'fail1'},
+  {name:'Clear Week',        desc:'Normal conditions. On plan.',         impact:'none'},
+  {name:'Clear Week',        desc:'Smooth operations this week.',        impact:'none'},
+  {name:'Clear Week',        desc:'Favorable conditions. On schedule.',  impact:'none'},
+];
+const SYNC_INTERVAL = 5000; // ms between auto-syncs
+const STORAGE_KEY   = 'lps-game';   // shared storage key
+const USERS_KEY     = 'lps-users';  // shared users list
+
+// ══════════════════════════════════════════════════════
+//  SESSION — current user (stored in memory only)
+// ══════════════════════════════════════════════════════
+let ME = { name:'', role:'', room:'', tradeIdx: null };
+
+// ══════════════════════════════════════════════════════
+//  GAME STATE  (synced via window.storage)
+// ══════════════════════════════════════════════════════
+let G = freshState();
+let syncTimer = null;
+let lastSyncTime = 0;
+
+function freshState() {
+  return {
+    phase: 'setup',
+    trades: [],        // [{name, color, short, assignedUser:''}]
+    numWeeks: 0,
+    cap: 0,
+    reliability: 80,  // % chance each block executes successfully
+    playMode: 'level', // 'level' = level-by-level | 'sequential' = sequential weeks
+    model: [],         // [{tradeIdx, shapeIdx, layerIdx}][]
+    placed: [],        // [{tradeIdx,shapeIdx,layerIdx,row,week}]
+    executed: [],      // [{placedIdx,ok,week}]
+    completedKeys: [], // array (Set serialises poorly)
+    planErrors: [],
+    execErrors: [],
+    currentWeek: 0,
+    ppcByWeek: [],
+    plannedByWeek: [],  // planned count at execution time (not affected by replan)
+    doneByWeek: [],     // completed count at execution time
+    showLyr: false,
+    modalRow: null,
+    modalWeek: null,
+    modalSel: null,
+    dragItem: null,
+    replanWeek: 0,      // earliest week allowed during replan (failureWeek+1)
+    unplacedBlocks: [], // blocks awaiting replanning [{tradeIdx,shapeIdx,layerIdx}]
+    frozenKeys: [],     // modelKeys of failed blocks awaiting replan (do-nothing carry-forward)
+  };
+}
+
+// ══════════════════════════════════════════════════════
+//  STORAGE HELPERS
+//  Uses window.storage (Claude.ai) if available, else localStorage fallback
+// ══════════════════════════════════════════════════════
+function roomKey()      { return STORAGE_KEY + ':' + ME.room; }
+function usersKey()     { return USERS_KEY   + ':' + ME.room; }
+function roomsListKey() { return 'lps-rooms'; }
+
+const HAS_CLOUD = typeof window.storage !== 'undefined' && window.storage !== null;
+
+async function storageSave(key, val) {
+  const str = JSON.stringify(val);
+  if (HAS_CLOUD) {
+    try { await window.storage.set(key, str, true); } catch(e) {}
+  }
+  // Always mirror to localStorage so solo/offline play works
+  try { localStorage.setItem(key, str); } catch(e) {}
+}
+
+async function storageLoad(key) {
+  if (HAS_CLOUD) {
+    try {
+      const r = await window.storage.get(key, true);
+      if (r) return JSON.parse(r.value);
+    } catch(e) {}
+  }
+  // Fallback to localStorage
+  try {
+    const v = localStorage.getItem(key);
+    return v ? JSON.parse(v) : null;
+  } catch(e) { return null; }
+}
+
+async function storageList(prefix) {
+  if (HAS_CLOUD) {
+    try {
+      const r = await window.storage.list(prefix, true);
+      if (r) return r.keys;
+    } catch(e) {}
+  }
+  // Fallback: scan localStorage keys
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix)) keys.push(k);
+    }
+    return keys;
+  } catch(e) { return []; }
+}
+
+// ══════════════════════════════════════════════════════
+//  LOGIN / LOGOUT
+// ══════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', async () => {
+  loadRoomList();
+  // auto-fill from sessionStorage if refreshed
+  const saved = sessionStorage.getItem('lps-me');
+  if (saved) {
+    try {
+      const m = JSON.parse(saved);
+      document.getElementById('l-name').value = m.name;
+      document.getElementById('l-room').value = m.room;
+      document.getElementById('l-role').value = m.role;
+    } catch(e) {}
+  }
+});
+
+async function loadRoomList() {
+  const el = document.getElementById('room-list');
+  try {
+    const keys = await storageList('lps-game:');
+    if (keys.length === 0) {
+      el.innerHTML = '<div style="font-size:10px;color:var(--muted);font-family:Space Mono,monospace;text-align:center;padding:8px">No active rooms yet</div>';
+      return;
+    }
+    el.innerHTML = '';
+    for (const k of keys) {
+      const roomCode = k.replace('lps-game:','');
+      const data = await storageLoad(k);
+      if (!data) continue;
+      const item = document.createElement('div');
+      item.className = 'room-item';
+      item.innerHTML = `<span>${roomCode}</span><span class="room-meta">${data.phase || 'setup'} · ${data.numWeeks||0}w · ${(data.trades||[]).length} trades</span>`;
+      item.onclick = () => {
+        document.getElementById('l-room').value = roomCode;
+      };
+      el.appendChild(item);
+    }
+  } catch(e) {
+    el.innerHTML = '<div style="font-size:10px;color:var(--muted);font-family:Space Mono,monospace;text-align:center;padding:8px">Could not load rooms</div>';
+  }
+}
+
+async function doLogin() {
+  const name = document.getElementById('l-name').value.trim();
+  const role = document.getElementById('l-role').value;
+  const rawRoom = document.getElementById('l-room').value.trim().toUpperCase().replace(/\s+/g,'-');
+  const err  = document.getElementById('l-err');
+
+  if (!name) { err.textContent = 'Please enter your name.'; return; }
+
+  // Auto-generate room code if blank; validate if provided
+  let room;
+  if (!rawRoom) {
+    room = 'ROOM-' + Math.random().toString(36).slice(2,6).toUpperCase();
+  } else if (!/^[A-Z0-9_\-]{1,20}$/.test(rawRoom)) {
+    err.textContent = 'Room code: letters, numbers, - or _ only.'; return;
+  } else {
+    room = rawRoom;
+  }
+
+  err.textContent = '';
+  ME = { name, role, room, tradeIdx: null };
+  sessionStorage.setItem('lps-me', JSON.stringify(ME));
+  document.getElementById('l-room').value = room;
+
+  showLoading('Joining room…');
+  await registerUser();
+  // Load existing game state
+  const saved = await storageLoad(roomKey());
+  if (saved) applyRemoteState(saved);
+  // Register room in rooms list
+  const rooms = (await storageLoad(roomsListKey())) || [];
+  if (!rooms.includes(room)) { rooms.push(room); await storageSave(roomsListKey(), rooms); }
+
+  hideLoading();
+  document.getElementById('login-screen').classList.add('hidden');
+  initApp();
+}
+
+function doLogout() {
+  sessionStorage.removeItem('lps-me');
+  clearInterval(syncTimer);
+  ME = { name:'', role:'', room:'', tradeIdx: null };
+  G = freshState();
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('rp').innerHTML = '<div style="font-family:Space Mono,monospace;font-size:11px;color:var(--muted);text-align:center;margin-top:80px;line-height:2.4">Waiting for Admin to generate the game…</div>';
+  document.getElementById('tm-panel').innerHTML = '';
+  document.getElementById('etw').innerHTML = '<span class="noerr">No errors.</span>';
+  setSyncDot(false);
+  loadRoomList();
+}
+
+// ══════════════════════════════════════════════════════
+//  USER PRESENCE
+// ══════════════════════════════════════════════════════
+async function registerUser() {
+  const users = (await storageLoad(usersKey())) || [];
+  const existing = users.findIndex(u => u.name === ME.name);
+  const entry = { name: ME.name, role: ME.role, ts: Date.now() };
+  if (existing >= 0) users[existing] = entry; else users.push(entry);
+  await storageSave(usersKey(), users);
+}
+
+async function refreshUsers() {
+  await registerUser();
+  const users = (await storageLoad(usersKey())) || [];
+  // Prune stale (>30s)
+  const active = users.filter(u => Date.now() - u.ts < 30000);
+  renderUsers(active);
+}
+
+function renderUsers(users) {
+  const el = document.getElementById('users-online');
+  el.innerHTML = '';
+  if (!users.length) { el.innerHTML = '<div style="font-size:9px;color:var(--muted);font-family:Space Mono,monospace">—</div>'; return; }
+  users.forEach(u => {
+    const pill = document.createElement('div');
+    pill.className = 'user-pill';
+    const isMe = u.name === ME.name;
+    pill.innerHTML = `<span class="udot"></span><span class="ulabel">${isMe?'You':''}·</span><span class="uname">${u.name}</span><span class="urole ${u.role}">${u.role}</span>`;
+    el.appendChild(pill);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+//  SYNC
+// ══════════════════════════════════════════════════════
+function initApp() {
+  ME.tradeIdx = null;
+  renderHeader();
+  renderUI();
+  startSync();
+}
+
+function startSync() {
+  clearInterval(syncTimer);
+  syncTimer = setInterval(autoSync, SYNC_INTERVAL);
+}
+
+async function autoSync() {
+  await refreshUsers();
+  const remote = await storageLoad(roomKey());
+  if (remote && remote._ts > lastSyncTime) {
+    applyRemoteState(remote);
+    lastSyncTime = remote._ts;
+  }
+  setSyncDot(true);
+}
+
+async function doSyncNow() {
+  showLoading('Syncing…');
+  await autoSync();
+  hideLoading();
+}
+
+async function pushState() {
+  const payload = stateToJSON();
+  payload._ts = Date.now();
+  lastSyncTime = payload._ts;
+  await storageSave(roomKey(), payload);
+  setSyncDot(true);
+}
+
+function stateToJSON() {
+  return {
+    phase: G.phase, trades: G.trades, numWeeks: G.numWeeks, cap: G.cap, reliability: G.reliability||80, playMode: G.playMode||'level',
+    model: G.model, placed: G.placed, executed: G.executed,
+    completedKeys: [...(G.completedKeys instanceof Set ? G.completedKeys : new Set(G.completedKeys))],
+    planErrors: G.planErrors, execErrors: G.execErrors,
+    currentWeek: G.currentWeek, ppcByWeek: G.ppcByWeek,
+    plannedByWeek: G.plannedByWeek||[], doneByWeek: G.doneByWeek||[],
+    showLyr: G.showLyr,
+    replanWeek: G.replanWeek||0, unplacedBlocks: G.unplacedBlocks||[], frozenKeys: [...(G.frozenKeys instanceof Set ? G.frozenKeys : new Set(G.frozenKeys||[]))],
+  };
+}
+
+function applyRemoteState(remote) {
+  const prevPhase = G.phase;
+  G.phase        = remote.phase || 'setup';
+  G.trades       = remote.trades || [];
+  G.numWeeks     = remote.numWeeks || 0;
+  G.cap          = remote.cap || 6;
+  G.reliability  = remote.reliability !== undefined ? remote.reliability : 80;
+  G.playMode     = remote.playMode || 'level';
+  G.model        = remote.model || [];
+  G.placed       = remote.placed || [];
+  G.executed     = remote.executed || [];
+  G.completedKeys= new Set(remote.completedKeys || []);
+  G.planErrors   = remote.planErrors || [];
+  G.execErrors   = remote.execErrors || [];
+  G.currentWeek   = remote.currentWeek || 0;
+  G.replanWeek    = remote.replanWeek || 0;
+  G.unplacedBlocks= remote.unplacedBlocks || [];
+  G.frozenKeys    = new Set(remote.frozenKeys || []);
+  G.ppcByWeek      = remote.ppcByWeek      || [];
+  G.plannedByWeek  = remote.plannedByWeek  || [];
+  G.doneByWeek     = remote.doneByWeek     || [];
+  G.showLyr      = remote.showLyr || false;
+  // Resolve my trade assignment
+  resolveMyTrade();
+  renderHeader();
+  renderAll();
+}
+
+function resolveMyTrade() {
+  if (ME.role === 'admin') { ME.tradeIdx = null; return; }
+  ME.tradeIdx = null;
+  G.trades.forEach((tr, i) => {
+    if (tr.assignedUser && tr.assignedUser.toLowerCase() === ME.name.toLowerCase()) ME.tradeIdx = i;
+  });
+}
+
+// ══════════════════════════════════════════════════════
+//  HEADER / UI STATE
+// ══════════════════════════════════════════════════════
+function renderHeader() {
+  document.getElementById('room-badge').textContent = '📍 ' + ME.room;
+  const ub = document.getElementById('user-badge');
+  ub.className = 'user-badge ' + ME.role;
+  const hasAnyAssignment = G.trades.some(tr => tr.assignedUser && tr.assignedUser.trim());
+  const trLabel = ME.role === 'admin'
+    ? (hasAnyAssignment ? 'Admin' : 'Admin · Solo Mode')
+    : (ME.tradeIdx !== null ? G.trades[ME.tradeIdx].name : 'No trade assigned');
+  ub.innerHTML = `<span>👤 ${ME.name}</span><span style="opacity:.6">·</span><span>${trLabel}</span>`;
+}
+
+function renderUI() {
+  // setup section visible to admin only
+  document.getElementById('setup-section').classList.toggle('hidden', ME.role !== 'admin');
+  document.getElementById('assign-section').classList.toggle('hidden', ME.role !== 'admin' || G.phase === 'setup');
+  document.getElementById('model-editor-section').classList.toggle('hidden',
+    ME.role !== 'admin' || G.phase === 'setup' || G.phase === 'executing' || G.phase === 'done');
+  if (ME.role === 'admin' && G.phase !== 'setup' && G.phase !== 'executing' && G.phase !== 'done') {
+    renderModelEditor();
+  }
+  renderAll();
+  setPhaseControls();
+}
+
+function setSyncDot(on) {
+  document.getElementById('sync-dot').className = 'sync-dot' + (on ? '' : ' off');
+}
+
+// ══════════════════════════════════════════════════════
+//  ADMIN: GENERATE GAME
+// ══════════════════════════════════════════════════════
+function setModeActive(n) {
+  document.getElementById('mode-opt-1').classList.toggle('active', n === 1);
+  document.getElementById('mode-opt-2').classList.toggle('active', n === 2);
+}
+
+async function doGenerate() {
+  if (ME.role !== 'admin') return;
+  try {
+    const nT  = +document.getElementById('i-t').value;
+    const nW  = Math.min(99, Math.max(1, +document.getElementById('i-w').value));
+    const nb  = +document.getElementById('i-b').value;
+    const cap = +document.getElementById('i-c').value;
+    const rel  = +document.getElementById('i-rel').value;
+    const mode = document.querySelector('input[name="i-mode"]:checked')?.value || 'level';
+
+    G = freshState();
+    G.trades        = TRADE_DEFS.slice(0, nT).map(t => ({...t, assignedUser:''}));
+    G.numWeeks      = nW;
+    G.cap           = cap;
+    G.reliability   = rel;
+    G.playMode      = mode;
+    G.model         = buildModel(nb, nT);
+    G.completedKeys = new Set();
+    G.phase         = 'planning';
+
+    await pushState();
+    // Show assignments panel (collapsed by default — admin can expand if needed)
+    document.getElementById('assign-section').classList.remove('hidden');
+    document.getElementById('assign-body').classList.add('hidden');
+    document.getElementById('assign-toggle-icon').textContent = '▶ expand';
+    // Unhide model editor section explicitly
+    document.getElementById('model-editor-section').classList.remove('hidden');
+    renderAll();
+    setPhaseControls();
+    renderAssignments();
+    renderModelEditor();
+  } catch(err) {
+    console.error('Generate failed:', err);
+    alert('Generate error: ' + err.message);
+  }
+}
+
+function buildModel(total, nT) {
+  const layers = []; let rem = total, li = 0;
+  while (rem > 0) {
+    const maxC = Math.min(nT, rem, 3);
+    const cnt  = Math.max(1, Math.floor(Math.random() * maxC) + 1);
+    const used = [], layer = [];
+    for (let i = 0; i < cnt; i++) {
+      let t; do { t = Math.floor(Math.random() * nT); } while (used.includes(t));
+      used.push(t);
+      layer.push({ tradeIdx: t, shapeIdx: Math.floor(Math.random() * SHAPES.length), layerIdx: li, pos: layers.reduce((s,l)=>s+l.length,0) + layer.length });
+    }
+    layers.push(layer); rem -= cnt; li++;
+  }
+  return layers;
+}
+
+// ══════════════════════════════════════════════════════
+//  ADMIN: TRADE ASSIGNMENTS
+// ══════════════════════════════════════════════════════
+function renderAssignments() {
+  const list = document.getElementById('assign-list');
+  list.innerHTML = '';
+  G.trades.forEach((tr, i) => {
+    const row = document.createElement('div');
+    row.className = 'trade-assign-row';
+    row.innerHTML = `
+      <span class="trade-assign-dot" style="background:${tr.color}"></span>
+      <span class="trade-assign-name" style="color:${tr.color}">${tr.short}</span>
+      <input class="trade-assign-input" id="assign-${i}" placeholder="username" value="${tr.assignedUser||''}" title="Assign username for ${tr.name}">
+    `;
+    list.appendChild(row);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+//  MODEL EDITOR
+// ══════════════════════════════════════════════════════
+function toggleModelEditor() {
+  const body = document.getElementById('me-body');
+  const icon = document.getElementById('me-toggle-icon');
+  const collapsed = body.classList.toggle('hidden');
+  icon.textContent = collapsed ? '▶ expand' : '▼ collapse';
+}
+
+function renderModelEditor() {
+  const container = document.getElementById('me-layers');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const totalBlocks = G.model.reduce((s, l) => s + l.length, 0);
+  const el = document.getElementById('me-summary');
+  if (el) el.innerHTML =
+    `${G.model.length} layer${G.model.length!==1?'s':''} · ${totalBlocks} block${totalBlocks!==1?'s':''} total · ` +
+    G.trades.map((t, ti) => {
+      const n = G.model.flatMap(l=>l).filter(b=>b.tradeIdx===ti).length;
+      return n ? `<span style="color:${t.color}">${t.short}×${n}</span>` : '';
+    }).filter(Boolean).join('  ');
+
+  // Render layers in reverse (L-highest at top, L1 at bottom) matching TM panel
+  [...G.model].forEach((layer, li) => {
+    // Count blocks per trade in this layer
+    const tradeCounts = G.trades.map((_, ti) => layer.filter(b => b.tradeIdx === ti).length);
+
+    const layerDiv = document.createElement('div');
+    layerDiv.className = 'me-layer';
+
+    // Header
+    const hdr = document.createElement('div');
+    hdr.className = 'me-layer-hdr';
+    hdr.innerHTML = `<span class="me-lbl">LAYER ${li+1}</span>
+      <span class="me-total">${layer.length} block${layer.length!==1?'s':''}</span>`;
+    if (G.model.length > 1) {
+      const del = document.createElement('button');
+      del.className = 'me-del-layer';
+      del.textContent = '✕ remove';
+      del.title = `Remove Layer ${li+1}`;
+      del.onclick = () => meRemoveLayer(li);
+      hdr.appendChild(del);
+    }
+    layerDiv.appendChild(hdr);
+
+    // Trade rows — one per trade, with − count + stepper
+    const tradeRows = document.createElement('div');
+    tradeRows.className = 'me-trade-rows';
+
+    G.trades.forEach((tr, ti) => {
+      const count = tradeCounts[ti];
+      const row = document.createElement('div');
+      row.className = 'me-trade-row';
+
+      const dot = document.createElement('div');
+      dot.className = 'me-trade-dot';
+      dot.style.background = tr.color;
+
+      const name = document.createElement('div');
+      name.className = 'me-trade-name';
+      name.textContent = tr.name;
+
+      // Stepper: − [count] +
+      const stepper = document.createElement('div');
+      stepper.className = 'me-stepper';
+
+      const minus = document.createElement('button');
+      minus.className = 'me-btn minus';
+      minus.textContent = '−';
+      minus.disabled = count === 0;
+      minus.style.opacity = count === 0 ? '.3' : '1';
+      minus.onclick = () => meSetTradeCount(li, ti, count - 1);
+
+      const countEl = document.createElement('div');
+      countEl.className = 'me-count' + (count === 0 ? ' zero' : '');
+      countEl.style.color = count > 0 ? tr.color : '';
+      countEl.textContent = count;
+
+      const plus = document.createElement('button');
+      plus.className = 'me-btn';
+      plus.textContent = '+';
+      plus.onclick = () => meSetTradeCount(li, ti, count + 1);
+
+      stepper.appendChild(minus);
+      stepper.appendChild(countEl);
+      stepper.appendChild(plus);
+
+      row.appendChild(dot);
+      row.appendChild(name);
+      row.appendChild(stepper);
+      tradeRows.appendChild(row);
+    });
+
+    layerDiv.appendChild(tradeRows);
+    container.appendChild(layerDiv);
+  });
+}
+
+// Set the count of a specific trade in a specific layer
+// Preserves existing blocks, adds/removes as needed
+function meSetTradeCount(li, ti, newCount) {
+  if (newCount < 0) return;
+  const layer = G.model[li];
+  const existing = layer.filter(b => b.tradeIdx === ti);
+  const diff = newCount - existing.length;
+
+  if (diff > 0) {
+    // Add blocks
+    for (let i = 0; i < diff; i++) {
+      const pos = G.model.reduce((s,l)=>s+l.length,0);
+      layer.push({ tradeIdx: ti, shapeIdx: Math.floor(Math.random() * SHAPES.length), layerIdx: li, pos });
+    }
+  } else if (diff < 0) {
+    // Remove blocks from the end
+    let toRemove = -diff;
+    for (let i = layer.length - 1; i >= 0 && toRemove > 0; i--) {
+      if (layer[i].tradeIdx === ti) { layer.splice(i, 1); toRemove--; }
+    }
+    // If layer is now empty, remove it
+    if (layer.length === 0 && G.model.length > 1) {
+      meRemoveLayer(li);
+      return;
+    }
+  }
+
+  pushState();
+  renderModelEditor();
+  renderTMPanel();
+}
+
+function meRemoveLayer(li) {
+  if (G.model.length <= 1) return;
+  G.model.splice(li, 1);
+  G.model.forEach((layer, newLi) => layer.forEach(mb => mb.layerIdx = newLi));
+  // Clear placed blocks that depended on removed/shifted layers
+  G.placed = [];
+  pushState();
+  renderModelEditor();
+  renderTMPanel();
+  renderSwimlane();
+}
+
+function meAddLayer() {
+  const newLi = G.model.length;
+  // Start with 1 block from the first trade — user adjusts from there
+  const posBase = G.model.reduce((s,l)=>s+l.length,0);
+  G.model.push([{ tradeIdx: 0, shapeIdx: Math.floor(Math.random() * SHAPES.length), layerIdx: newLi, pos: posBase }]);
+  pushState();
+  renderModelEditor();
+  renderTMPanel();
+}
+
+function toggleAssignPanel() {
+  const body = document.getElementById('assign-body');
+  const icon = document.getElementById('assign-toggle-icon');
+  const collapsed = body.classList.toggle('hidden');
+  icon.textContent = collapsed ? '▶ expand' : '▼ collapse';
+}
+
+async function doSaveAssignments() {
+  G.trades.forEach((tr, i) => {
+    const inp = document.getElementById('assign-'+i);
+    if (inp) tr.assignedUser = inp.value.trim();
+  });
+  await pushState();
+  resolveMyTrade();
+  renderHeader();
+  renderAll();
+}
+
+// ══════════════════════════════════════════════════════
+//  RENDER ALL
+// ══════════════════════════════════════════════════════
+function renderAll() {
+  renderTMPanel();
+  renderSwimlane();
+  updateStats();
+  renderErrorTable();
+  if (G.trades.length > 0) renderAssignments();
+  setPhaseControls();
+  if (G.phase === 'replanning') renderBlockTray();
+  else { const t = document.getElementById('block-tray'); if(t) t.classList.add('hidden'); }
+}
+
+function renderTMPanel() {
+  const el = document.getElementById('tm-panel'); el.innerHTML = '';
+  G.model.forEach((layer, li) => {
+    const row = document.createElement('div'); row.className = 'tm-layer';
+    row.innerHTML = `<div class="tm-lbl">L${li+1}</div>`;
+    layer.forEach(mb => {
+      const done = G.completedKeys.has(modelKey(mb));
+      const c = document.createElement('div');
+      c.className = 'tm-chip' + (done ? ' done' : '');
+      c.id = `tmchip-${li}-${mb.tradeIdx}`;
+      c.style.cssText = `background:${G.trades[mb.tradeIdx]?.color||'#888'}22;border-color:${G.trades[mb.tradeIdx]?.color||'#888'}`;
+      c.textContent = SHAPES[mb.shapeIdx];
+      c.title = `${G.trades[mb.tradeIdx]?.name} — L${li+1} — ${SHAPE_NAMES[mb.shapeIdx]}`;
+      row.appendChild(c);
+    });
+    el.appendChild(row);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+//  SWIMLANE
+// ══════════════════════════════════════════════════════
+function renderSwimlane() {
+  autoExtend(); // ensure enough weeks are visible before rendering
+  const rp = document.getElementById('rp');
+  // Save scroll position so re-renders don't jump back to the start
+  const prevScroll = rp.querySelector('.sl-wrap');
+  const savedScrollLeft = prevScroll ? prevScroll.scrollLeft : null;
+  const savedScrollTop  = prevScroll ? prevScroll.scrollTop  : null;
+  if (G.phase === 'setup' || !G.trades.length) {
+    rp.innerHTML = '<div style="font-family:Space Mono,monospace;font-size:11px;color:var(--muted);text-align:center;margin-top:80px;line-height:2.4">Waiting for Admin to generate the game…</div>';
+    return;
+  }
+  rp.innerHTML = '';
+
+  // Direction banner
+  const banner = document.createElement('div');
+  banner.style.cssText = 'font-family:Space Mono,monospace;font-size:9px;color:var(--accent2);padding:0 2px 8px;display:flex;justify-content:space-between;align-items:center';
+  const isLevel = (G.playMode||'level') === 'level';
+  const modeLbl = isLevel
+    ? '<span class="mode-badge level">▶ MODE 1 · LEVEL BY LEVEL</span>'
+    : '<span class="mode-badge sequential">▶ MODE 2 · SEQUENTIAL WEEKS</span>';
+  const modeHint = isLevel
+    ? '<span style="color:var(--muted);font-size:8px;margin-left:8px">All of Layer N must complete before Layer N+1 · Pull plan right→left</span>'
+    : '<span style="color:var(--muted);font-size:8px;margin-left:8px">Pull plan right→left · Mix layers within a week (up to capacity) · L(N) in same or earlier week as L(N+1)</span>';
+  const weekSpan = isLevel
+    ? `<span style="color:var(--accent)">Plan: Wk ${G.numWeeks} ←── Wk 1</span>`
+    : `<span style="color:var(--accent)">Plan: Wk ${G.numWeeks} ←── Wk 1</span>`;
+  banner.innerHTML = modeLbl + modeHint + weekSpan;
+  rp.appendChild(banner);
+
+  const wrap = document.createElement('div'); wrap.className = 'sl-wrap';
+
+  const isReplanning = G.phase === 'replanning';
+  const locked = isLocked() && !isReplanning;  // replanning overrides the lock
+  const weekOrder = Array.from({length: G.numWeeks}, (_, i) => i);
+
+  // Suggest week — mode-aware (replanning always forward)
+  const planMode = G.playMode || 'level';
+  let suggestWeek = G.numWeeks - 1;
+  if (isReplanning) {
+    // Forward plan from replanWeek onward
+    suggestWeek = G.replanWeek;
+    for (let w = G.replanWeek; w < G.numWeeks; w++) {
+      if (weekTotal(w) < G.cap) { suggestWeek = w; break; }
+    }
+  } else {
+    // Both Mode 1 and Mode 2: pull plan right → left
+    // Suggest the rightmost week that still has capacity
+    for (let w = G.numWeeks - 1; w >= 0; w--) {
+      if (weekTotal(w) < G.cap) { suggestWeek = w; break; }
+    }
+  }
+
+  // Trade display order: highest layer first
+  const tradeTopLayer = G.trades.map((_, tIdx) => {
+    let top = -1;
+    G.model.forEach((layer, li) => { if (layer.some(b => b.tradeIdx === tIdx)) top = li; });
+    return top;
+  });
+  const tradeRowOrder = G.trades.map((_, i) => i).sort((a, b) => tradeTopLayer[b] - tradeTopLayer[a]);
+
+  // ── HEADER ──
+  const hdr = document.createElement('div'); hdr.className = 'sl-hdr';
+  hdr.innerHTML = '<div class="sl-th">TRADE</div>';
+  weekOrder.forEach(w => {
+    const isCur = isCurrentWeek(w), isPast = isPastWeek(w);
+    const cnt = weekCount(w);   // completed for past weeks, placed for future
+    const d = document.createElement('div');
+    d.className = 'sl-wh' + (isCur ? ' cur' : isPast ? ' past' : '');
+    const label = isPast ? `${cnt} done/${G.cap}` : `${cnt}/${G.cap}`;
+    const pct   = Math.round(Math.min(cnt, G.cap) / G.cap * 100);
+    d.innerHTML = `Wk ${w+1}<div class="wm">${label} · ${pct}%</div>`;
+    hdr.appendChild(d);
+  });
+  wrap.appendChild(hdr);
+
+  // ── SEQUENCE ROW ──
+  const seqRow = document.createElement('div'); seqRow.className = 'seq-row';
+  seqRow.innerHTML = '<div class="seq-lbl">SEQ →</div>';
+  weekOrder.forEach(w => {
+    const sc = document.createElement('div'); sc.className = 'seq-cell';
+    // For Mode 2: sort trades within week by their layer (ascending L1→L2→L3)
+    // Group placed blocks in this week by row, get their min layerIdx for ordering
+    const blocksThisWeek = G.placed.filter(p => p.week === w);
+    const isSeqMode = (G.playMode||'level') === 'sequential';
+
+    let present;
+    if (isSeqMode) {
+      // Sort rows by the minimum layerIdx of their blocks this week
+      // Pull planning: within a week, show higher-layer trades first (they execute last
+      // in earlier weeks during forward execution, but were planned first)
+      // For execution sequence display, show ascending (L1 executes before L2 in a week)
+      present = tradeRowOrder
+        .filter(r => blocksThisWeek.some(p => p.row === r))
+        .sort((a, b) => {
+          const aLyr = Math.min(...blocksThisWeek.filter(p=>p.row===a).map(p=>p.layerIdx));
+          const bLyr = Math.min(...blocksThisWeek.filter(p=>p.row===b).map(p=>p.layerIdx));
+          return aLyr - bLyr; // ascending: L1 executes first in a week
+        });
+    } else {
+      present = tradeRowOrder.filter(r => G.placed.some(p => p.row === r && p.week === w));
+    }
+
+    if (!present.length) {
+      sc.innerHTML = '<span style="font-size:7px;color:var(--border);font-family:Space Mono,monospace">—</span>';
+    } else {
+      present.forEach((r, i) => {
+        const tr = G.trades[r];
+        // For past weeks: show completed blocks per trade (deduplicated by placedIdx)
+        const isPastW = isPastWeek(w);
+        const cnt = isPastW
+          ? (() => {
+              const m = new Map();
+              G.executed.filter(e => e.week === w).forEach(e => m.set(e.placedIdx, e));
+              return [...m.values()].filter(e => {
+                const pb = G.placed[e.placedIdx];
+                return pb && pb.row === r && e.ok;
+              }).length;
+            })()
+          : G.placed.filter(p => p.row === r && p.week === w).length;
+        const minLyr = isSeqMode
+          ? Math.min(...blocksThisWeek.filter(p=>p.row===r).map(p=>p.layerIdx))
+          : null;
+        const b = document.createElement('span'); b.className = 'seq-b';
+        b.style.cssText = `background:${tr.color}18;border:1px solid ${tr.color};color:${tr.color}`;
+        b.innerHTML = `<span style="width:5px;height:5px;border-radius:50%;background:${tr.color};display:inline-block;flex-shrink:0"></span>${tr.short}×${cnt}${isSeqMode&&minLyr!==null?` <span style="font-size:7px;opacity:.7">L${minLyr+1}</span>`:''}`;
+        sc.appendChild(b);
+        if (i < present.length - 1) { const a = document.createElement('span'); a.className = 'seq-a'; a.textContent = '→'; sc.appendChild(a); }
+      });
+    }
+    seqRow.appendChild(sc);
+  });
+  wrap.appendChild(seqRow);
+
+  // ── TRADE ROWS ──
+  tradeRowOrder.forEach(r => {
+    const tr = G.trades[r];
+    const isMyTrade = ME.role === 'trader' && ME.tradeIdx === r;
+    const canEdit   = ME.role === 'admin' || isMyTrade;
+
+    const row = document.createElement('div');
+    row.className = 'sl-row' + (isMyTrade ? ' my-trade' : '');
+
+    const lbl = document.createElement('div');
+    lbl.className = 'tr-lbl' + (isMyTrade ? ' my-trade-lbl' : '');
+    lbl.innerHTML = `
+      <div class="tr-name"><span class="tdot" style="background:${tr.color}"></span>${tr.short}</div>
+      <div style="font-size:8px;color:var(--muted);margin-top:1px">${tr.name}</div>
+      ${tr.assignedUser ? `<div class="tr-user">👤 ${tr.assignedUser}</div>` : ''}
+      ${isMyTrade ? '<div style="font-size:7px;color:var(--accent2);margin-top:1px">YOUR TRADE</div>' : ''}
+    `;
+    row.appendChild(lbl);
+
+    weekOrder.forEach(w => {
+      const isPast = isPastWeek(w), isCur = isCurrentWeek(w);
+      const tot = weekCount(w);   // completions for past weeks, placed for future
+      const cellLocked = isReplanning ? (w < G.replanWeek) : (locked || isPast);
+      // In replan: cell is editable only for the block's own trade (enforced in onDrop)
+      const cellEditable = canEdit && !cellLocked && (isReplanning ? w >= G.replanWeek : true);
+
+      const cell = document.createElement('div');
+      cell.className = 'wk-cell' +
+        (cellEditable ? ' editable' : cellLocked ? ' locked' : ' readonly') +
+        (!isPast && tot > G.cap ? ' overcap' : '') +
+        (isCur ? ' cur-wk' : isPast ? ' past-wk' : '') +
+        (!cellLocked && !isCur && !isPast && w === suggestWeek && G.phase === 'planning' && canEdit ? ' suggest' : '');
+      cell.dataset.row = r; cell.dataset.week = w;
+
+      if (cellEditable) {
+        cell.addEventListener('dragover',  onDragOver);
+        cell.addEventListener('dragleave', onDragLeave);
+        cell.addEventListener('drop',      onDrop);
+        cell.addEventListener('click', e => {
+          if (e.target === cell || e.target.classList.contains('add-hint')) openModal(r, w);
+        });
+      }
+
+      // Blocks
+      G.placed.map((pb, idx) => ({pb, idx}))
+        .filter(({pb}) => pb.row === r && pb.week === w)
+        .forEach(({pb, idx}) => {
+          const execResult = G.executed.find(e => e.placedIdx === idx);
+          const pErrs = G.planErrors.filter(e => e.placedIdx === idx).map(e => e.type);
+          cell.appendChild(makePlacedBlock(pb, idx, r, w, execResult, pErrs, cellLocked, cellEditable));
+        });
+
+      if (cellEditable) {
+        const hint = document.createElement('div'); hint.className = 'add-hint';
+        hint.textContent = '+ add'; hint.onclick = () => openModal(r, w);
+        cell.appendChild(hint);
+      }
+
+      // Cap bar
+      const cb = document.createElement('div'); cb.className = 'capbar';
+      const cf = document.createElement('div'); cf.className = 'capfill';
+      // Past weeks: fill shows completions (never over cap); future: placed count
+      const capPct = G.cap > 0 ? Math.min(tot / G.cap * 100, 100) : 0;
+      const capCol = isPast
+        ? (tot/G.cap > .75 ? 'var(--green)' : 'var(--accent)')   // completed — green/amber
+        : (tot > G.cap ? 'var(--red)' : tot/G.cap > .75 ? 'var(--accent)' : 'var(--green)');
+      cf.style.cssText = `width:${capPct}%;background:${capCol}`;
+      cb.appendChild(cf); cell.appendChild(cb);
+      row.appendChild(cell);
+    });
+    wrap.appendChild(row);
+  });
+
+  // ── PPC ROW ──
+  const ppcRow = document.createElement('div'); ppcRow.className = 'ppc-row';
+  ppcRow.innerHTML = '<div class="ppc-lbl">PPC/UTIL</div>';
+  weekOrder.forEach(w => {
+    const tot = weekCount(w);   // completions for past, placed for future
+    const util = Math.round(Math.min(tot, G.cap) / G.cap * 100);
+    const ppc = G.ppcByWeek[w];
+    const uC = util>100?'var(--red)':util>75?'var(--green)':'var(--accent)';
+    const pC = ppc===undefined?'':ppc>=75?'var(--green)':ppc>=50?'var(--accent)':'var(--red)';
+    const pc = document.createElement('div'); pc.className = 'ppc-cell';
+    pc.innerHTML = `<div class="ppc-ml">UTIL</div><div class="ppc-bg"><div class="ppc-fill" style="width:${Math.min(util,100)}%;background:${uC}"></div></div><div class="ppc-v">${util}%</div>` +
+      (ppc!==undefined ? `<div class="ppc-ml" style="margin-top:3px">PPC</div><div class="ppc-bg"><div class="ppc-fill" style="width:${ppc}%;background:${pC}"></div></div><div class="ppc-v" style="color:${pC}">${ppc}%</div>` : `<div class="ppc-v" style="color:var(--muted)">—</div>`);
+    ppcRow.appendChild(pc);
+  });
+  wrap.appendChild(ppcRow);
+  rp.appendChild(wrap);
+  // Restore scroll position after re-render
+  if (savedScrollLeft !== null) wrap.scrollLeft = savedScrollLeft;
+  if (savedScrollTop  !== null) wrap.scrollTop  = savedScrollTop;
+}
+
+function makePlacedBlock(pb, placedIdx, row, week, execResult, planErrTypes, cellLocked, cellEditable) {
+  const tr = G.trades[row];
+  const frozenSet = G.frozenKeys instanceof Set ? G.frozenKeys : new Set(G.frozenKeys||[]);
+  const isFrozen  = !G.completedKeys.has(modelKey(pb)) && [...frozenSet].some(key => {
+    const parts = key.split('-');
+    return parts.length >= 2 && parseInt(parts[1]) === pb.tradeIdx;
+  });
+  let cls = 'pb' + (cellEditable ? ' draggable' : '');
+  if      (isFrozen)                        cls += ' xfrozen';
+  else if (execResult)                      cls += execResult.ok ? ' xok' : ' xfail';
+  else if (planErrTypes.includes('logic'))  cls += ' perr';
+  else if (planErrTypes.includes('cap'))    cls += ' cerr';
+  if (G.dragItem && G.dragItem.placedIdx === placedIdx) cls += ' dragsrc';
+
+  const el = document.createElement('div'); el.className = cls;
+  const bc = execResult ? (execResult.ok ? 'var(--green)' : 'var(--red)') : tr?.color || '#888';
+  el.style.cssText = `background:${tr?.color||'#888'}18;border-color:${bc}`;
+
+  const lyrHtml = G.showLyr ? `<div class="pb-lyr">L${pb.layerIdx+1}</div>` : '';
+  const rmHtml  = cellEditable ? `<span class="pb-rm" data-pidx="${placedIdx}" onclick="removeBlock(event)">✕</span>` : '';
+  el.innerHTML  = `<span class="pb-sh" style="color:${tr?.color||'#888'}">${SHAPES[pb.shapeIdx]}</span><div class="pb-info">${lyrHtml}<div class="pb-nm">${SHAPE_NAMES[pb.shapeIdx]}</div></div>${rmHtml}`;
+
+  if (execResult && !execResult.ok)          { const t=document.createElement('span');t.className='etag X';t.textContent='FAIL';el.appendChild(t); }
+  else if (!execResult && planErrTypes.includes('logic')) { const t=document.createElement('span');t.className='etag L';t.textContent='!L';el.appendChild(t); }
+  else if (!execResult && planErrTypes.includes('cap'))   { const t=document.createElement('span');t.className='etag C';t.textContent='!C';el.appendChild(t); }
+
+  if (cellEditable) {
+    el.draggable = true;
+    el.addEventListener('dragstart', e => onDragStart(e, placedIdx));
+    el.addEventListener('dragend',   onDragEnd);
+    el.addEventListener('click',     e => e.stopPropagation());
+  }
+  return el;
+}
+
+// ══════════════════════════════════════════════════════
+//  DRAG & DROP
+// ══════════════════════════════════════════════════════
+function onDragStart(e, placedIdx) {
+  G.dragItem = { placedIdx };
+  e.dataTransfer.effectAllowed = 'move';
+  document.querySelectorAll('.wk-cell.editable').forEach(c => c.classList.add('drop-ok'));
+  setTimeout(() => renderSwimlane(), 0);
+}
+function onDragEnd() {
+  G.dragItem = null;
+  document.querySelectorAll('.drop-ok,.drop-ov').forEach(c => c.classList.remove('drop-ok','drop-ov'));
+  renderSwimlane();
+}
+function onDragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect='move'; this.classList.add('drop-ov'); }
+function onDragLeave()  { this.classList.remove('drop-ov'); }
+async function onDrop(e) {
+  e.preventDefault(); this.classList.remove('drop-ov','drop-ok');
+  if (!G.dragItem) return;
+  const dR = +this.dataset.row, dW = +this.dataset.week;
+
+  // ── Tray drop: place an unplaced block from the tray onto the swimlane ──
+  if (G.dragItem.source === 'tray') {
+    const { trayIdx, mb } = G.dragItem;
+    if (mb.tradeIdx !== dR) { G.dragItem = null; return; }     // wrong trade row
+    if (dW < G.replanWeek)  { G.dragItem = null; return; }     // before allowed week
+    if (weekTotal(dW) >= G.cap) { G.dragItem = null; return; } // over capacity
+    G.placed.push({ tradeIdx: mb.tradeIdx, shapeIdx: mb.shapeIdx, layerIdx: mb.layerIdx, pos: mb.pos, row: dR, week: dW });
+    G.unplacedBlocks.splice(trayIdx, 1);
+    G.dragItem = null;
+    validateSilent();
+    await pushState();
+    renderAll();
+    renderBlockTray();
+    return;
+  }
+
+  // ── Normal drag: move an already-placed block ──
+  // Permission: admin can drop anywhere; trader restricted to own row
+  if (ME.role === 'trader') {
+    const srcRow = G.placed[G.dragItem.placedIdx]?.row;
+    if (srcRow !== ME.tradeIdx || dR !== ME.tradeIdx) { G.dragItem = null; return; }
+  }
+  // During replan: can only move within replanWeek or later
+  if (G.phase === 'replanning' && dW < G.replanWeek) { G.dragItem = null; return; }
+  const pb = G.placed[G.dragItem.placedIdx];
+  if (!pb) { G.dragItem = null; return; }
+  if (pb.row === dR && pb.week === dW) { G.dragItem = null; return; }
+  pb.row = dR; pb.week = dW;
+  G.dragItem = null;
+  validateSilent();
+  await pushState();
+  renderSwimlane(); updateStats();
+}
+
+// ══════════════════════════════════════════════════════
+//  MODAL
+// ══════════════════════════════════════════════════════
+function openModal(row, week) {
+  if (isLocked()) return;
+  G.modalRow = row; G.modalWeek = week; G.modalSel = null;
+  // Update hint per mode
+  const hintEl = document.getElementById('modal-hint-txt');
+  if (hintEl) {
+    const isLvl = (G.playMode||'level') === 'level';
+    hintEl.innerHTML = '🟡 Glowing = available<br>Dim = already placed<br>L# = layer (toggle above)<br>'
+      + (isLvl
+        ? '📐 <b>Mode 1:</b> place blocks top-layer first, in later weeks'
+        : '📅 <b>Mode 2:</b> Mix layers within a week (≤ capacity). L(N) must be in same/earlier week as L(N+1). Execution orders L1→L2→L3 within each week.');
+  }
+  const tr = G.trades[row];
+  document.getElementById('m-trname').textContent = tr.name;
+  document.getElementById('m-trname').style.color  = tr.color;
+  document.getElementById('m-wk').textContent = week + 1;
+  updatePlaceBtn();
+  renderModalTM(row);
+  renderBlockOptions(row, week);
+  document.getElementById('bmodal').classList.add('on');
+}
+function closeModal() {
+  document.getElementById('bmodal').classList.remove('on');
+  G.modalRow = null; G.modalWeek = null; G.modalSel = null;
+}
+function updatePlaceBtn() {
+  const btn = document.getElementById('place-btn');
+  btn.disabled = !G.modalSel; btn.style.opacity = G.modalSel ? '1' : '0.5';
+  document.getElementById('sel-info').textContent = G.modalSel
+    ? `✓ ${SHAPE_NAMES[G.modalSel.shapeIdx]} (Layer ${G.modalSel.layerIdx+1})`
+    : 'Select a block from the list';
+}
+
+function renderModalTM(focusTrade) {
+  const el = document.getElementById('modal-tm'); el.innerHTML = '';
+  G.model.forEach((layer, li) => {
+    const row = document.createElement('div'); row.className = 'ml-row';
+    if (G.showLyr) row.innerHTML = `<div class="ml-lbl">L${li+1}</div>`;
+    layer.forEach(mb => {
+      const isT = mb.tradeIdx === focusTrade;
+      const dn  = G.completedKeys.has(modelKey(mb));
+      const av  = !dn && availForTrade(mb.tradeIdx).some(a => modelKey(a) === modelKey(mb));
+      const c = document.createElement('div');
+      c.className = 'mc' + (dn?' dn':'') + (isT?' hl':'') + (av&&isT?' av':'');
+      c.style.cssText = `background:${G.trades[mb.tradeIdx]?.color||'#888'}1a;border-color:${G.trades[mb.tradeIdx]?.color||'#888'}`;
+      c.title = `${G.trades[mb.tradeIdx]?.name} L${li+1}`;
+      c.innerHTML = SHAPES[mb.shapeIdx] + (G.showLyr ? `<div class="mc-ln">L${li+1}</div>` : '');
+      row.appendChild(c);
+    });
+    el.appendChild(row);
+  });
+}
+
+function renderBlockOptions(row, week) {
+  const list = document.getElementById('bopts'); list.innerHTML = '';
+  const tr = G.trades[row];
+  const avail = availForTrade(row);
+  if (!avail.length) {
+    list.innerHTML = `<div style="font-size:10px;color:var(--muted);font-family:Space Mono,monospace;padding:12px;text-align:center">All blocks for ${tr.name} placed.</div>`;
+    return;
+  }
+  const isSeq = (G.playMode||'level') === 'sequential';
+
+  if (isSeq) {
+    // Mode 2: show ALL unplaced blocks from ALL layers — mixed-layer weeks are allowed.
+    // Sort highest layer first (pull planning direction), then by trade name within layer.
+    // Execution automatically runs them L1 → L2 → L3 within the week.
+    avail.sort((a, b) => {
+      if (b.layerIdx !== a.layerIdx) return b.layerIdx - a.layerIdx; // top layer first
+      return (G.trades[a.tradeIdx]?.name||'').localeCompare(G.trades[b.tradeIdx]?.name||'');
+    });
+  } else {
+    // Mode 1: highest layer first (pull planning top-down)
+    avail.sort((a, b) => b.layerIdx - a.layerIdx);
+  }
+  avail.forEach(mb => {
+    const opt = document.createElement('div'); opt.className = 'bopt';
+    const lyrBadge = G.showLyr
+      ? `<span class="bopt-lyr-badge" style="background:${tr.color}22;border:1px solid ${tr.color};color:${tr.color}">L${mb.layerIdx+1}</span>`
+      : `<span class="bopt-lyr-badge" style="display:none">L${mb.layerIdx+1}</span>`;
+    opt.innerHTML = `
+      <span class="bopt-sh" style="color:${tr.color}">${SHAPES[mb.shapeIdx]}</span>
+      <div class="bopt-info">
+        <div class="bopt-nm-row"><div class="bopt-nm" style="color:${tr.color}">${SHAPE_NAMES[mb.shapeIdx]}</div>${lyrBadge}</div>
+        <div class="bopt-dt">Layer ${mb.layerIdx+1} of ${G.model.length} · Week ${week+1}</div>
+      </div>
+      <span class="bopt-st">☐</span>`;
+    opt.addEventListener('click', function() {
+      document.querySelectorAll('.bopt').forEach(o => { o.classList.remove('sel'); o.querySelector('.bopt-st').textContent='☐'; });
+      opt.classList.add('sel'); opt.querySelector('.bopt-st').textContent = '✅';
+      G.modalSel = mb; updatePlaceBtn();
+    });
+    list.appendChild(opt);
+  });
+}
+
+function toggleLyr() {
+  G.showLyr = !G.showLyr;
+  ['ltbtn','ltbtn2'].forEach(id => {
+    const b = document.getElementById(id); if (!b) return;
+    b.textContent = G.showLyr ? 'Hide L#' : 'Show L#';
+    b.className   = 'ltbtn' + (G.showLyr ? ' on' : '');
+  });
+  if (G.modalRow !== null) { renderModalTM(G.modalRow); renderBlockOptions(G.modalRow, G.modalWeek); }
+  renderSwimlane();
+}
+function toggleLyrOpts() { toggleLyr(); }
+
+async function placeBlock() {
+  if (!G.modalSel || G.modalRow === null) return;
+  G.placed.push({ tradeIdx:G.modalSel.tradeIdx, shapeIdx:G.modalSel.shapeIdx, layerIdx:G.modalSel.layerIdx, pos:G.modalSel.pos, row:G.modalRow, week:G.modalWeek });
+  closeModal();
+  validateSilent();
+  await pushState();
+  renderAll();
+}
+
+function removeBlock(e) {
+  e.stopPropagation();
+  const idx = +e.currentTarget.dataset.pidx;
+  // Permission: trader can only remove from their row
+  if (ME.role === 'trader' && G.placed[idx].row !== ME.tradeIdx) return;
+  G.placed.splice(idx, 1);
+  G.executed = G.executed.filter(ex => ex.placedIdx !== idx)
+    .map(ex => ({...ex, placedIdx: ex.placedIdx > idx ? ex.placedIdx-1 : ex.placedIdx}));
+  G.planErrors = [];
+  pushState().then(() => renderAll());
+}
+
+// ══════════════════════════════════════════════════════
+//  VALIDATION
+// ══════════════════════════════════════════════════════
+function modelKey(b) {
+  // Include position-within-layer so two blocks with same trade+shape in same layer
+  // get distinct keys and don't falsely mark each other complete.
+  // b.pos is assigned when the model is built/edited; fall back to shapeIdx for legacy data.
+  const pos = (b.pos !== undefined) ? b.pos : b.shapeIdx;
+  return `${b.layerIdx}-${b.tradeIdx}-${pos}`;
+}
+
+function availForTrade(tIdx) {
+  const all = [];
+  G.model.forEach(layer => layer.forEach(mb => { if (mb.tradeIdx === tIdx) all.push(mb); }));
+  const used = [];
+  G.placed.forEach(pb => { if (pb.tradeIdx === tIdx) used.push(modelKey(pb)); });
+  const u2 = [...used]; const rem = [];
+  all.forEach(mb => { const k = modelKey(mb); const i = u2.indexOf(k); if (i===-1) rem.push(mb); else u2.splice(i,1); });
+  return rem;
+}
+
+function validateSilent() {
+  G.planErrors = [];
+  const mode = G.playMode || 'level';
+
+  if (mode === 'level') {
+    // ── MODE 1: Level by Level ──
+    // Every block in Layer L must be placed in a STRICTLY EARLIER week than
+    // any block in Layer L+1. All of Layer L must be planned before Layer L+1.
+    G.placed.forEach((pb, idx) => {
+      if (pb.layerIdx === 0) return;
+      const prereqLayer = G.model[pb.layerIdx - 1];
+      prereqLayer.forEach(p => {
+        const prereqPlaced = G.placed.find(x => modelKey(x) === modelKey(p));
+        if (!prereqPlaced) {
+          G.planErrors.push({ type:'logic', placedIdx:idx, week:pb.week,
+            msg:`Mode 1 · Wk${pb.week+1}: ${G.trades[pb.row]?.name} L${pb.layerIdx+1} placed but L${pb.layerIdx} (${G.trades[p.tradeIdx]?.name}) not yet planned.` });
+        } else if (prereqPlaced.week >= pb.week) {
+          G.planErrors.push({ type:'logic', placedIdx:idx, week:pb.week,
+            msg:`Mode 1 · Handoff: ${G.trades[pb.row]?.name} L${pb.layerIdx+1} (Wk${pb.week+1}) must be placed AFTER ${G.trades[p.tradeIdx]?.name} L${pb.layerIdx} (Wk${prereqPlaced.week+1}).` });
+        }
+      });
+    });
+
+  } else {
+    // ── MODE 2: Sequential Weeks — Mixed Layers Allowed ──
+    // Rules:
+    //  1. Any week can hold blocks from multiple layers, up to max capacity/week.
+    //  2. L(N) blocks must be in the SAME OR EARLIER week as any L(N+1) block.
+    //  3. Within a week, execution sequences blocks in layer order: L1 → L2 → L3.
+
+    // Rule 1: Layer sequence — L(N) blocks must be in the SAME OR EARLIER week
+    //         as any L(N+1) block. Mixed-layer weeks are allowed: within a week,
+    //         blocks execute in layer order (L1 → L2 → L3) at execution time.
+    for (let li = 0; li < G.model.length - 1; li++) {
+      const thisLayer = G.model[li];
+
+      // Find the earliest week any L(N+1) block is placed
+      const nextLayerWeeks = G.placed
+        .filter(pb => pb.layerIdx === li + 1)
+        .map(pb => pb.week);
+      if (nextLayerWeeks.length === 0) continue; // next layer not yet placed — OK
+      const earliestNextWeek = Math.min(...nextLayerWeeks);
+
+      // Every L(N) block must be placed in a week <= earliestNextWeek
+      thisLayer.forEach(mb => {
+        const placed = G.placed.find(pb => modelKey(pb) === modelKey(mb));
+        if (!placed) {
+          // L(N) block not yet planned but L(N+1) already is — flag it
+          G.planErrors.push({ type:'logic', placedIdx:null, week:earliestNextWeek,
+            msg:`Mode 2 · L${li+1} block (${G.trades[mb.tradeIdx]?.name} ${SHAPE_NAMES[mb.shapeIdx]}) not yet planned — must be placed in Wk${earliestNextWeek+1} or earlier before L${li+2} blocks.` });
+        } else if (placed.week > earliestNextWeek) {
+          // L(N) block is in a LATER week than an L(N+1) block — not allowed
+          const pidx = G.placed.indexOf(placed);
+          G.planErrors.push({ type:'logic', placedIdx:pidx, week:placed.week,
+            msg:`Mode 2 · Sequence error: L${li+1} (${G.trades[mb.tradeIdx]?.name}) is in Wk${placed.week+1} but L${li+2} blocks start in Wk${earliestNextWeek+1} — move L${li+1} to Wk${earliestNextWeek+1} or earlier.` });
+        }
+        // Same week is OK — execution will sequence L(N) before L(N+1) within the week
+      });
+    }
+    // Rule 3 removed: mixed-layer weeks are explicitly allowed.
+    // Execution engine sequences blocks within a week by layerIdx (ascending).
+  }
+
+  // ── Capacity check (both modes) ──
+  for (let w = 0; w < G.numWeeks; w++) {
+    const tot = weekTotal(w);
+    if (tot > G.cap) G.planErrors.push({ type:'cap', placedIdx:null, week:w,
+      msg:`Over-capacity Wk${w+1}: ${tot}/${G.cap} blocks.` });
+  }
+  renderErrorTable(); updateStats();
+}
+
+function doValidate() { validateSilent(); renderSwimlane(); }
+
+function renderErrorTable() {
+  const wrap = document.getElementById('etw');
+  const unique = G.planErrors.filter((e,i,a) => a.findIndex(x=>x.msg===e.msg)===i);
+  if (!unique.length) { wrap.innerHTML='<span class="noerr">✓ No errors.</span>'; return; }
+  let h = `<table class="et"><thead><tr><th>Type</th><th>Wk</th><th>Description</th></tr></thead><tbody>`;
+  unique.forEach(e => {
+    const rc=e.type==='logic'?'eL':e.type==='cap'?'eC':'eX';
+    const bc=e.type==='logic'?'L':e.type==='cap'?'C':'X';
+    const lb=e.type==='logic'?'HANDOFF':e.type==='cap'?'CAPACITY':e.type==='recovery'?'RECOVERY':'EXEC';
+    h+=`<tr class="${rc}"><td><span class="eb ${bc}">${lb}</span></td><td style="font-family:Space Mono,monospace;font-size:8px;color:var(--muted);white-space:nowrap">Wk${e.week+1}</td><td>${e.msg}</td></tr>`;
+  });
+  h += `</tbody></table>`; wrap.innerHTML = h;
+}
+
+// ══════════════════════════════════════════════════════
+//  STATS
+// ══════════════════════════════════════════════════════
+function updateStats() {
+  // Update mode badge in stats if element exists
+  const modeBadgeEl = document.getElementById('s-mode');
+  if (modeBadgeEl) {
+    const isLvl = (G.playMode||'level') === 'level';
+    modeBadgeEl.textContent = isLvl ? 'Level' : 'Sequential';
+    modeBadgeEl.className = 'mode-badge ' + (isLvl ? 'level' : 'sequential');
+  }
+  document.getElementById('s-pl').textContent = G.placed.length;
+  // Deduplicate by placedIdx — count unique completed blocks
+  const latestExec = new Map();
+  G.executed.forEach(e => latestExec.set(e.placedIdx, e));
+  const execd = [...latestExec.values()].filter(e => e.ok).length;
+  document.getElementById('s-ex').textContent = execd;
+  document.getElementById('s-pc').textContent = G.placed.length > 0 ? Math.round(execd/G.placed.length*100)+'%' : '—';
+  const ue = G.planErrors.filter((e,i,a)=>a.findIndex(x=>x.msg===e.msg)===i).length + G.execErrors.filter((e,i,a)=>a.findIndex(x=>x.msg===e.msg)===i).length;
+  document.getElementById('s-er').textContent = ue;
+}
+function weekTotal(w) { return G.placed.filter(p => p.week === w).length; }
+
+function totalModelBlocks() { return G.model.reduce((s, l) => s + l.length, 0); }
+
+// Ensure the swimlane has enough empty weeks from startWeek onward
+// to accommodate unplacedCount blocks at cap blocks/week.
+// Adds a 1-week buffer so the player always sees at least one spare week.
+function ensureWeeks(startWeek, unplacedCount) {
+  if (!G.cap || unplacedCount <= 0) return;
+  // Count slots already occupied in weeks >= startWeek by placed blocks
+  // (blocks already placed there by the user during this replan or from the original plan)
+  const usedByWeek = {};
+  G.placed.forEach(pb => {
+    if (pb.week >= startWeek) {
+      usedByWeek[pb.week] = (usedByWeek[pb.week]||0) + 1;
+    }
+  });
+  // Calculate free slots in existing weeks
+  let freeSlots = 0;
+  for (let w = startWeek; w < G.numWeeks; w++) {
+    freeSlots += Math.max(0, G.cap - (usedByWeek[w]||0));
+  }
+  // Add weeks until unplacedCount fits, plus a 1-week visual buffer
+  let deficit = unplacedCount - freeSlots;
+  while (deficit > 0) {
+    G.numWeeks++;
+    deficit -= G.cap;
+  }
+  // Always show at least 1 buffer week beyond what's needed
+  const minEnd = startWeek + Math.ceil(unplacedCount / G.cap) + 1;
+  if (G.numWeeks < minEnd) G.numWeeks = minEnd;
+}
+function totalCompleted()    { return G.completedKeys instanceof Set ? G.completedKeys.size : new Set(G.completedKeys).size; }
+function allBlocksDone()     { return totalCompleted() >= totalModelBlocks(); }
+
+// Blocks that need future space: not completed AND not already placed in a future week
+// (frozen blocks in past weeks are effectively unaccommodated — they need replanning)
+function blocksNeedingSpace() {
+  const completedSet = G.completedKeys instanceof Set ? G.completedKeys : new Set(G.completedKeys||[]);
+  const frozenSet    = G.frozenKeys    instanceof Set ? G.frozenKeys    : new Set(G.frozenKeys||[]);
+  // All model blocks not yet completed
+  let needed = 0;
+  G.model.forEach(layer => layer.forEach(mb => {
+    if (!completedSet.has(modelKey(mb))) needed++;
+  }));
+  return needed;
+}
+
+// Call this before any render to auto-extend swimlane if needed
+function autoExtend() {
+  if (G.phase === 'setup' || G.phase === 'planning' || G.phase === 'frozen') return;
+  if (G.phase === 'replanning') {
+    // During replanning: tray blocks need fresh slots from replanWeek onward.
+    // Use unplacedBlocks.length as the exact count to accommodate.
+    const startWeek = G.replanWeek || G.currentWeek;
+    const trayCount = (G.unplacedBlocks || []).length;
+    if (trayCount > 0) ensureWeeks(startWeek, trayCount);
+    // Also ensure at least a buffer of visible empty weeks ahead
+    if (G.numWeeks <= startWeek + 1) G.numWeeks = startWeek + 2;
+  } else {
+    // During execution: ensure space for all not-yet-completed blocks
+    const startWeek = G.currentWeek;
+    const needed    = blocksNeedingSpace();
+    if (needed > 0) ensureWeeks(startWeek, needed);
+  }
+}
+
+// For executed weeks: count unique successfully completed blocks (deduplicated by placedIdx)
+function weekDone(w) {
+  const weekExec = G.executed.filter(e => e.week === w);
+  const latestByIdx = new Map();
+  weekExec.forEach(e => latestByIdx.set(e.placedIdx, e));
+  return [...latestByIdx.values()].filter(e => e.ok).length;
+}
+
+// Display count: completed for past weeks, placed for planning weeks
+function weekCount(w) {
+  return isPastWeek(w) ? weekDone(w) : weekTotal(w);
+}
+
+// ══════════════════════════════════════════════════════
+//  PHASE
+// ══════════════════════════════════════════════════════
+function isLocked()      { return ['frozen','executing','done'].includes(G.phase); }
+function isPastWeek(w)   { return (G.phase==='executing'||G.phase==='done') && w < G.currentWeek; }
+function isCurrentWeek(w){ return G.phase==='executing' && w === G.currentWeek; }
+
+function setPhaseControls() {
+  ['ctrl-plan','ctrl-freeze','ctrl-exec','ctrl-replan','ctrl-done','ctrl-readonly'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  const badge = document.getElementById('pbadge');
+
+  if (ME.role !== 'admin') {
+    document.getElementById('ctrl-readonly').classList.remove('hidden');
+    const phaseMsg = {
+      setup: 'Waiting for Admin to set up…',
+      planning: 'Planning phase — edit your trade row',
+      frozen: '🔒 Plan frozen — review mode',
+      executing: '▶ Executing — Week ' + (G.currentWeek+1),
+      replanning: '⚠ Replanning — drag blocks from Wk' + (G.replanWeek+1) + ' onward',
+      done: 'Project complete',
+    };
+    document.getElementById('ctrl-readonly').querySelector('.rbanner').textContent =
+      phaseMsg[G.phase] || 'Waiting…';
+  } else {
+    // Admin always gets full controls regardless of trade assignments
+    // setup phase: controls shown via setup-section form
+    if (G.phase==='planning')   document.getElementById('ctrl-plan').classList.remove('hidden');
+    if (G.phase==='frozen')     document.getElementById('ctrl-freeze').classList.remove('hidden');
+    if (G.phase==='executing')  document.getElementById('ctrl-exec').classList.remove('hidden');
+    if (G.phase==='replanning') document.getElementById('ctrl-replan').classList.remove('hidden');
+    if (G.phase==='done')       document.getElementById('ctrl-done').classList.remove('hidden');
+  }
+
+  const phaseLabels = { setup:'⬤ SETUP', planning:'✏ PLANNING', frozen:'🔒 FROZEN', executing:'▶ EXECUTING', replanning:'⚠ REPLANNING', done:'✓ DONE' };
+  badge.textContent = phaseLabels[G.phase] || '⬤ SETUP';
+  badge.className   = 'phase-badge' + (['executing','done'].includes(G.phase) ? ' exec' : G.phase==='replanning' ? ' replan-badge' : '');
+
+  if (G.phase === 'replanning') {
+    const rpw = G.replanWeek + 1;
+    const e1 = document.getElementById('rp-wk'); if(e1) e1.textContent = rpw;
+    const e2 = document.getElementById('rp-wk2'); if(e2) e2.textContent = rpw;
+  }
+  if (G.phase === 'executing') {
+    document.getElementById('ew').textContent  = G.currentWeek + 1;
+    document.getElementById('ewb').textContent = G.currentWeek + 1;
+    const rdEl = document.getElementById('rel-display');
+    if (rdEl) rdEl.textContent = (G.reliability !== undefined ? G.reliability : 80) + '%';
+  }
+  // Show mode badge in stats panel
+  const mb = document.getElementById('mode-stat-badge');
+  if (mb && G.phase !== 'setup') {
+    const isLvl = (G.playMode||'level') === 'level';
+    mb.textContent = isLvl ? 'L1' : 'L2';
+    mb.style.cssText = isLvl
+      ? 'background:rgba(167,139,250,.2);color:var(--purple);border:1px solid var(--purple)'
+      : 'background:rgba(6,182,212,.2);color:var(--accent2);border:1px solid var(--accent2)';
+  }
+}
+
+async function doFreeze() {
+  if (ME.role !== 'admin') return;
+  validateSilent();
+  G.phase = 'frozen';
+  await pushState(); renderAll();
+}
+async function doUnfreeze() {
+  if (ME.role !== 'admin') return;
+  G.planErrors = []; G.phase = 'planning';
+  await pushState(); renderAll();
+}
+async function doStartExec() {
+  if (ME.role !== 'admin') return;
+  validateSilent();
+  const hard = G.planErrors.filter(e => e.type==='logic'||e.type==='cap');
+  if (hard.length > 0 && !confirm(`${hard.length} planning error(s). Run anyway?`)) return;
+  G.currentWeek = 0; G.phase = 'executing';
+  G.frozenKeys = new Set(); // clear any stale frozen state from previous runs
+  await pushState(); renderAll();
+}
+
+// ══════════════════════════════════════════════════════
+//  EXECUTION
+// ══════════════════════════════════════════════════════
+async function doRunWeek() {
+  if (ME.role !== 'admin') return;
+  const w   = G.currentWeek;
+  const rel = (G.reliability !== undefined ? G.reliability : 80) / 100; // 0.0–1.0
+
+  // Remove any stale executed entries for this week (e.g. from a previous partial run)
+  G.executed = G.executed.filter(e => e.week !== w);
+
+  // Pre-check: auto-extend swimlane for remaining incomplete blocks
+  autoExtend();
+
+  let wkPlan=0, wkExec=0, wkErr=0;
+  const newExecErrors = [];
+  const weekBlocks = G.placed.map((pb,idx)=>({pb,idx})).filter(({pb})=>pb.week===w);
+
+  const execMode = G.playMode || 'level';
+
+  // For both modes: sort week blocks so we can process in layer order where needed
+  if (execMode === 'sequential') {
+    weekBlocks.sort((a, b) => a.pb.layerIdx - b.pb.layerIdx);
+  }
+
+  // Each block independently passes/fails based on reliability %
+  const failedBlocks = weekBlocks.filter(() => Math.random() > rel);
+  const ev = pickVariEvent(rel, failedBlocks.length, weekBlocks.length);
+  if (ev) showVarAlert(ev);
+
+  const failSet = new Set(failedBlocks.map(fb => weekBlocks.indexOf(fb)));
+
+  // Running completed set — updated as blocks succeed within this week
+  // (Mode 2: L1 completing this week unlocks L2 in the same week)
+  const runningCompleted = new Set(G.completedKeys);
+
+  weekBlocks.forEach(({pb,idx},i) => {
+    let prereqBlocked = false;
+
+    // Frozen check: if this block failed previously (do-nothing chosen),
+    // OR any other block of the same trade is frozen, block the whole trade
+    // until a replan clears it.
+    const frozenSet = G.frozenKeys instanceof Set ? G.frozenKeys : new Set(G.frozenKeys||[]);
+    // Only freeze if the key belongs to an incomplete placed block of this trade
+    const tradeIsFrozen = frozenSet.size > 0 && [...frozenSet].some(key => {
+      const parts = key.split('-');
+      if (parts.length < 2 || parseInt(parts[1]) !== pb.tradeIdx) return false;
+      // Key matches this trade — verify it's still an incomplete placed block
+      return G.placed.some(p => modelKey(p) === key && !G.completedKeys.has(key));
+    });
+    if (tradeIsFrozen) {
+      prereqBlocked = true;
+      newExecErrors.push({type:'logic', week:w,
+        msg:`${G.trades[pb.row]?.name} Wk${w+1}: ${SHAPE_NAMES[pb.shapeIdx]} frozen — prior failure unresolved, replan required.`});
+      wkErr++;
+    }
+
+    if (!prereqBlocked && execMode === 'level') {
+      // Mode 1: ALL blocks of the previous layer must be fully completed
+      // (across ALL past weeks) before this layer can run.
+      // If L(N-1) has ANY incomplete block anywhere, L(N) is blocked.
+      if (pb.layerIdx > 0) {
+        const prevLayerDone = G.model[pb.layerIdx-1].every(p => G.completedKeys.has(modelKey(p)));
+        if (!prevLayerDone) {
+          prereqBlocked = true;
+          newExecErrors.push({type:'logic', week:w,
+            msg:`Mode 1 · ${G.trades[pb.row]?.name} Wk${w+1}: L${pb.layerIdx+1} blocked — L${pb.layerIdx} not fully completed.`});
+          wkErr++;
+        }
+      }
+    } else if (!prereqBlocked) {
+      // Mode 2: previous layer must be done using running set (same-week completions count)
+      if (pb.layerIdx > 0) {
+        const prevLayerDone = G.model[pb.layerIdx-1].every(p => runningCompleted.has(modelKey(p)));
+        if (!prevLayerDone) {
+          prereqBlocked = true;
+          newExecErrors.push({type:'logic', week:w,
+            msg:`Mode 2 · ${G.trades[pb.row]?.name} Wk${w+1}: L${pb.layerIdx+1} blocked — L${pb.layerIdx} not fully completed yet.`});
+          wkErr++;
+        }
+      }
+    }
+
+    const ok = !prereqBlocked && !failSet.has(i);
+    G.executed.push({placedIdx:idx, ok, week:w, blocked:prereqBlocked});
+
+    if (!prereqBlocked) {
+      wkPlan++;
+      if (ok) {
+        const wasAlreadyDone = G.completedKeys.has(modelKey(pb));
+        G.completedKeys.add(modelKey(pb));
+        runningCompleted.add(modelKey(pb));
+        if (!wasAlreadyDone) wkExec++; // only count genuinely new completions
+        // Remove this block's key from frozenKeys — it completed successfully
+        if (G.frozenKeys instanceof Set) G.frozenKeys.delete(modelKey(pb));
+        const chip = document.getElementById(`tmchip-${pb.layerIdx}-${pb.tradeIdx}`);
+        if (chip) chip.classList.add('done');
+      } else {
+        wkErr++;
+        const cause = ev ? ev.name : 'Reliability failure';
+        newExecErrors.push({type:'exec',week:w,
+          msg:`${G.trades[pb.row]?.name} Wk${w+1}: ${SHAPE_NAMES[pb.shapeIdx]} failed — ${cause}.`});
+      }
+    }
+    // prereqBlocked: counted in wkBlk (below), NOT in wkPlan/wkExec/util
+  });
+
+  // Add failed blocks to frozenKeys (they must be replanned, not auto-retried)
+  if (!(G.frozenKeys instanceof Set)) G.frozenKeys = new Set(G.frozenKeys||[]);
+  weekBlocks.forEach(({pb, idx}) => {
+    const execEntry = G.executed.find(e => e.placedIdx === idx && e.week === w);
+    if (execEntry && !execEntry.ok && !execEntry.blocked) {
+      G.frozenKeys.add(modelKey(pb));
+    }
+  });
+
+  // Scrub frozenKeys: remove any key that is now completed OR
+  // belongs to a future-week block (not yet due — shouldn't be frozen).
+  // Only past/current-week incomplete blocks are legitimately frozen.
+  const pastIncompleteKeys = new Set(
+    G.placed
+      .filter(pb => pb.week <= w && !G.completedKeys.has(modelKey(pb)))
+      .map(pb => modelKey(pb))
+  );
+  for (const key of [...G.frozenKeys]) {
+    if (!pastIncompleteKeys.has(key)) G.frozenKeys.delete(key);
+  }
+
+  G.execErrors.push(...newExecErrors);
+
+  // PPC = completed / planned_this_week (industry definition)
+  // Planned = all blocks placed in this week (regardless of frozen/blocked status)
+  // Completed = blocks that actually succeeded
+  // Blocked/frozen blocks count against PPC — they were planned but not done
+  const wkBlk      = G.executed.filter(e => e.week === w && e.blocked).length;
+  const wkPlanned   = weekTotal(w);  // all blocks placed in this week
+  const ppc  = wkPlanned > 0 ? Math.round(wkExec / wkPlanned * 100) : 100;
+  const util = G.cap > 0 ? Math.round(Math.min(wkExec, G.cap) / G.cap * 100) : 0;
+  G.ppcByWeek[w]     = ppc;
+  G.plannedByWeek[w] = wkPlanned;   // snapshot at execution time
+  G.doneByWeek[w]    = wkExec;      // snapshot at execution time
+
+  await pushState();
+  updateStats(); renderSwimlane(); renderTMPanel();
+  showWeekReport(w+1, wkPlanned, wkExec, wkErr, ppc, util, ev, newExecErrors, wkBlk);
+}
+
+// Pick a variability event label consistent with the number of actual failures
+function pickVariEvent(rel, failCount, total) {
+  if (failCount === 0) return null; // clean week — no event shown
+  // Choose an event from the failure events pool
+  const failEvents = VARI_EVENTS.filter(e => e.impact !== 'none');
+  return failEvents[Math.floor(Math.random() * failEvents.length)];
+}
+
+function showWeekReport(wkNum, plan, exec, err, ppc, util, ev, errList, blocked=0) {
+  const modeTag = (G.playMode||'level')==='level' ? 'Level by Level' : 'Sequential Weeks';
+  const relPct  = G.reliability !== undefined ? G.reliability : 80;
+  const pc  = ppc>=75 ? 'var(--green)' : ppc>=50 ? 'var(--accent)' : 'var(--red)';
+  const uc  = util>100 ? 'var(--red)' : util>=75 ? 'var(--green)' : 'var(--accent)';
+  // failed = blocks that ran but didn't succeed (reliability failures only)
+  // blocked = prereq-blocked blocks excluded from plan/util
+  const failed = plan - exec;  // plan already excludes blocked
+
+  // ── Title ──
+  document.getElementById('rtitle').textContent = `Week ${wkNum} of ${G.numWeeks} — ${modeTag}`;
+
+  // ── This-week metrics ──
+  const blockedMet = blocked > 0
+    ? `<div class="rmet"><div class="v" style="color:var(--red)">${blocked}</div><div class="l">Blocked</div></div>`
+    : '';
+  document.getElementById('rmets').innerHTML = `
+    <div class="rmet"><div class="v" style="color:${pc}">${ppc}%</div><div class="l">PPC</div></div>
+    <div class="rmet"><div class="v" style="color:${uc}">${util}%</div><div class="l">UTILISATION</div></div>
+    <div class="rmet"><div class="v" style="color:var(--green)">${exec}</div><div class="l">Completed</div></div>
+    <div class="rmet"><div class="v" style="color:${failed>0?'var(--red)':'var(--muted)'}">${failed}</div><div class="l">Failed</div></div>
+    <div class="rmet"><div class="v">${plan}</div><div class="l">Attempted</div></div>
+    <div class="rmet"><div class="v" style="color:${err>0?'var(--red)':'var(--green)'}">${err}</div><div class="l">Errors</div></div>
+    ${blockedMet}`;
+
+  // ── Cumulative table: one row per executed week ──
+  let cumHtml = '';
+  const weeksRun = G.ppcByWeek.map((p, wi) => ({wi, p})).filter(x => x.p !== undefined);
+  if (weeksRun.length > 0) {
+    cumHtml += `<h4 style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:12px 0 6px">Cumulative Weekly Report</h4>`;
+    cumHtml += `<table class="ret"><thead><tr>
+      <th>Week</th><th>Planned</th><th>Completed</th><th>Failed</th><th>Utilisation</th><th>PPC</th><th>Errors</th>
+    </tr></thead><tbody>`;
+
+    let cumPlan=0, cumExec=0, cumErr=0;
+    for (let wi = 0; wi < G.numWeeks; wi++) {
+      if (G.ppcByWeek[wi] === undefined) continue;
+      // Deduplicate G.executed by placedIdx — keep last entry per block
+      // (handles replanning where old entries may still exist)
+      const weekExec = G.executed.filter(e => e.week === wi);
+      const latestByIdx = new Map();
+      weekExec.forEach(e => latestByIdx.set(e.placedIdx, e)); // last write wins
+      const deduped = [...latestByIdx.values()];
+
+      // wPlan = blocks placed in this week (the plan)
+      // wExec = distinct blocks that completed successfully
+      // wFail = distinct blocks that ran but failed (not blocked)
+      // wBlk  = prereq-blocked blocks
+      // PPC = completed / planned (all placed blocks, including frozen/blocked)
+      const wPlan  = G.placed.filter(p => p.week === wi).length;
+      const wExec  = deduped.filter(e => e.ok).length;
+      const wFail  = wPlan - wExec;   // everything planned but not completed = failed/blocked
+      const wBlk   = deduped.filter(e => e.blocked).length;
+      const wErr   = G.execErrors.filter(e => e.week === wi && e.type !== 'recovery').length;
+      const wUtil  = G.cap > 0 ? Math.round(Math.min(wExec, G.cap) / G.cap * 100) : 0;
+      const wPpc   = G.ppcByWeek[wi]; // already stored as completed/planned
+      cumPlan += wPlan; cumExec += wExec; cumErr += wErr;
+      const isThis = wi === wkNum - 1;
+      const rowStyle = isThis ? 'background:rgba(245,158,11,.1);font-weight:600' : '';
+      const pColor = wPpc>=75?'var(--green)':wPpc>=50?'var(--accent)':'var(--red)';
+      const uColor = wUtil>100?'var(--red)':wUtil>=75?'var(--green)':'var(--accent)';
+      cumHtml += `<tr style="${rowStyle}">
+        <td style="font-family:'Space Mono',monospace;font-size:9px;color:${isThis?'var(--accent)':'var(--text)'}">Wk ${wi+1}${isThis?' ◀':''}</td>
+        <td style="text-align:center">${wPlan}</td>
+        <td style="text-align:center;color:var(--green)">${wExec}</td>
+        <td style="text-align:center;color:${wFail>0?'var(--red)':'var(--muted)'}">${wFail}</td>
+        <td style="text-align:center;color:${uColor}">${wUtil}%</td>
+        <td style="text-align:center;color:${pColor};font-weight:700">${wPpc}%</td>
+        <td style="text-align:center;color:${wErr>0?'var(--red)':'var(--muted)'}">${wErr}</td>
+      </tr>`;
+    }
+    // Totals row — use cumulative sums already computed per week above
+    const avgPpc  = weeksRun.length > 0 ? Math.round(weeksRun.reduce((s,x)=>s+x.p,0)/weeksRun.length) : 0;
+    const avgUtil = G.cap > 0 ? Math.round(cumExec / (weeksRun.length * G.cap) * 100) : 0;
+    const totFail = cumPlan - cumExec;  // planned - completed = total failures + blocked
+    cumHtml += `<tr style="background:var(--panel2);border-top:2px solid var(--border);font-weight:700">
+      <td style="font-family:'Space Mono',monospace;font-size:9px;color:var(--accent)">TOTAL</td>
+      <td style="text-align:center">${cumPlan}</td>
+      <td style="text-align:center;color:var(--green)">${cumExec}</td>
+      <td style="text-align:center;color:${totFail>0?'var(--red)':'var(--muted)'}">${totFail}</td>
+      <td style="text-align:center;color:var(--accent2)">${avgUtil}%</td>
+      <td style="text-align:center;color:${avgPpc>=75?'var(--green)':avgPpc>=50?'var(--accent)':'var(--red)'}">${avgPpc}%</td>
+      <td style="text-align:center;color:${cumErr>0?'var(--red)':'var(--muted)'}">${cumErr}</td>
+    </tr>`;
+    cumHtml += '</tbody></table>';
+  }
+
+  // ── This-week errors / events ──
+  let evHtml = '';
+  const hasEvent = ev && ev.impact !== 'none';
+  if (hasEvent || errList.length > 0) {
+    evHtml += `<h4 style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:12px 0 6px">Events & Errors — Week ${wkNum}</h4>`;
+    evHtml += `<table class="ret"><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>`;
+    if (hasEvent) evHtml += `<tr style="background:rgba(245,158,11,.07)"><td><span class="eb C">EVENT</span></td><td>${ev.name}: ${ev.desc}</td></tr>`;
+    errList.forEach(e => {
+      const cls = e.type==='logic' ? 'L' : 'X';
+      const lb  = e.type==='logic' ? 'HANDOFF' : 'FAIL';
+      evHtml += `<tr style="background:rgba(239,68,68,.06)"><td><span class="eb ${cls}">${lb}</span></td><td>${e.msg}</td></tr>`;
+    });
+    evHtml += '</tbody></table>';
+  } else {
+    evHtml = `<div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--green);padding:9px;margin-top:10px;background:rgba(16,185,129,.08);border:1px solid var(--green);border-radius:3px">✓ Clean week — all blocks executed successfully!</div>`;
+  }
+
+  document.getElementById('rerr').innerHTML = cumHtml + evHtml;
+
+  // Show recovery panel if:
+  //  a) There were failures THIS week (blocks ran but didn't complete), OR
+  //  b) There are still uncompleted blocks from ANY previous week (carry-over from "do nothing")
+  const hasFailed      = failed > 0;
+  const remaining      = totalModelBlocks() - totalCompleted();
+
+  // Carryover: placed blocks in already-executed weeks that didn't complete.
+  // This covers: reliability failures (do-nothing), frozen blocks, any genuine miss.
+  // Future-week blocks are NOT failures — they haven't run yet.
+  const hasCarryover = G.placed.some(pb =>
+    pb.week < G.currentWeek && !G.completedKeys.has(modelKey(pb))
+  );
+
+  // Recovery needed ONLY when there is actual evidence of past failure:
+  //   - This week had blocks that ran and failed, OR
+  //   - Past weeks have placed blocks that never completed
+  // Future-week blocks, cascade risk, and frozen future blocks are NOT triggers.
+  const needsRecovery = (hasFailed || hasCarryover)
+    && G.phase === 'executing' && remaining > 0;
+
+  const recBox = document.getElementById('recovery-box');
+  const contBtn = document.getElementById('continue-btn');
+  if (needsRecovery) {
+    // Build subtitle showing this-week failures + any carryover blocks
+    const failedTrades = [...new Set(errList.filter(e=>e.type==='exec').map(e=>{
+      const m = e.msg.match(/^([^W]+)/); return m ? m[1].trim() : '';
+    }).filter(Boolean))];
+    let subtitle = '';
+    if (hasFailed && hasCarryover) {
+      subtitle = `${failed} block(s) failed this week + ${remaining - failed} unresolved from previous weeks. ${remaining} total incomplete.`;
+    } else if (hasFailed) {
+      subtitle = failedTrades.length
+        ? `Failed: ${failedTrades.join(', ')}. ${remaining} block(s) still incomplete.`
+        : `${failed} block(s) failed. Choose a recovery action.`;
+    } else {
+      subtitle = `${remaining} block(s) from previous weeks still incomplete. Replan to reschedule them.`;
+    }
+    document.getElementById('recovery-sub').textContent = subtitle;
+    selectRecovery(1);
+    const curRel = G.reliability !== undefined ? G.reliability : 80;
+    const sliderEl = document.getElementById('rec-rel-slider');
+    if (sliderEl) {
+      sliderEl.value = curRel;
+      sliderEl.min   = curRel;
+      document.getElementById('rec-rel-val').textContent = curRel + '%';
+    }
+    // Pre-fill extend weeks: estimate based on incomplete blocks and cap
+    const extEl = document.getElementById('rec-extend-weeks');
+    if (extEl) {
+      const incompleteNow = totalModelBlocks() - totalCompleted();
+      const suggested = G.cap > 0 ? Math.max(2, Math.ceil(incompleteNow / G.cap) + 1) : 2;
+      extEl.value = suggested;
+      extEl.min   = 1;
+    }
+    recBox.classList.remove('hidden');
+    contBtn.classList.add('hidden');
+  } else {
+    recBox.classList.add('hidden');
+    contBtn.classList.remove('hidden');
+  }
+
+  document.getElementById('wkr').classList.add('on');
+}
+
+// ══════════════════════════════════════════════════════
+//  BLOCK TRAY — replanning mode
+// ══════════════════════════════════════════════════════
+function renderBlockTray() {
+  const tray = document.getElementById('block-tray');
+  const chips = document.getElementById('tray-chips');
+  const count = document.getElementById('tray-count');
+  const twk   = document.getElementById('tray-wk');
+
+  if (G.phase !== 'replanning' || !G.unplacedBlocks || G.unplacedBlocks.length === 0) {
+    tray.classList.add('hidden');
+    return;
+  }
+
+  tray.classList.remove('hidden');
+  if (twk) twk.textContent = G.replanWeek + 1;
+  // Re-check week availability — extend swimlane if tray still has blocks
+  const prevNw = G.numWeeks;
+  ensureWeeks(G.replanWeek, G.unplacedBlocks.length);
+  if (count) count.textContent = G.unplacedBlocks.length + ' remaining';
+  // If weeks were extended, re-render swimlane so new columns appear immediately
+  if (G.numWeeks !== prevNw) renderSwimlane();
+
+  chips.innerHTML = '';
+  if (G.unplacedBlocks.length === 0) {
+    chips.innerHTML = '<div class="tray-empty">✓ All blocks placed — confirm replan above</div>';
+    return;
+  }
+
+  G.unplacedBlocks.forEach((mb, trayIdx) => {
+    const tr = G.trades[mb.tradeIdx];
+    if (!tr) return;
+    const chip = document.createElement('div');
+    chip.className = 'tray-chip';
+    chip.style.cssText = `background:${tr.color}18;border-color:${tr.color};color:${tr.color}`;
+    chip.draggable = true;
+    chip.dataset.trayIdx = trayIdx;
+    chip.innerHTML = `<span style="font-size:13px">${SHAPES[mb.shapeIdx]}</span> ${tr.short} L${mb.layerIdx+1}`;
+    chip.title = `${tr.name} · ${SHAPE_NAMES[mb.shapeIdx]} · Layer ${mb.layerIdx+1} — drag to a week`;
+
+    chip.addEventListener('dragstart', e => {
+      chip.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', JSON.stringify({ source: 'tray', trayIdx }));
+      G.dragItem = { source: 'tray', trayIdx, mb };
+    });
+    chip.addEventListener('dragend', () => {
+      chip.classList.remove('dragging');
+      G.dragItem = null;
+    });
+    chips.appendChild(chip);
+  });
+}
+
+async function doConfirmReplan() {
+  if (ME.role !== 'admin') return;
+
+  // Validate placement errors (cap overruns, logic violations)
+  validateSilent();
+  const hard = G.planErrors.filter(e => e.type==='logic'||e.type==='cap');
+  if (hard.length > 0 && !confirm(`${hard.length} planning error(s) found. Proceed with replan?`)) return;
+
+  // If there are still unplaced blocks in the tray, place them at replanWeek
+  // as frozen blocks so they appear in the swimlane and trigger recovery next week.
+  const leftover = (G.unplacedBlocks || []).length;
+  if (leftover > 0) {
+    if (!(G.frozenKeys instanceof Set)) G.frozenKeys = new Set(G.frozenKeys||[]);
+    const placeWeek = G.replanWeek; // put them at the first replanning week
+    G.unplacedBlocks.forEach(mb => {
+      // Add to placed so they show in swimlane and are detected by hasCarryover
+      G.placed.push({ tradeIdx: mb.tradeIdx, shapeIdx: mb.shapeIdx,
+                      layerIdx: mb.layerIdx, pos: mb.pos, row: mb.tradeIdx, week: placeWeek });
+      // Freeze them — they must be replanned again before executing
+      G.frozenKeys.add(modelKey(mb));
+    });
+    G.execErrors.push({ type:'recovery', week: G.currentWeek,
+      msg:`Wk${G.currentWeek+1}: ${leftover} unplaced block(s) placed at Wk${placeWeek+1} as frozen — will trigger replan next cycle.` });
+  }
+
+  G.unplacedBlocks = [];
+  G.phase = 'executing';
+  document.getElementById('block-tray').classList.add('hidden');
+  // Advance to replanWeek so execution starts on the first week blocks are scheduled
+  G.currentWeek = G.replanWeek;
+  autoExtend();
+  await pushState();
+  renderAll();
+}
+
+// ── Recovery action selection ──
+function selectRecovery(n) {
+  [1,2].forEach(i => {
+    document.getElementById('rec-opt-'+i).classList.toggle('active', i===n);
+    document.getElementById('rec-opt-'+i).querySelector('input').checked = (i===n);
+  });
+  // Slider is always inside option 1 — just shows/hides with the option visibility
+}
+
+async function applyRecovery() {
+  const action = document.querySelector('input[name="rec-action"]:checked')?.value || 'nothing';
+
+  if (action === 'replan') {
+    const w = G.currentWeek;
+    const oldRel = G.reliability || 80;
+    const newRel = +document.getElementById('rec-rel-slider').value;
+
+    // ── Step 1: collect ALL uncompleted blocks → unplacedBlocks tray ──
+    // Includes carryover from past weeks (do-nothing recovery) AND current/future weeks
+    const uncompletedIndices = new Set();
+    G.placed.forEach((pb, idx) => {
+      if (!G.completedKeys.has(modelKey(pb))) {
+        uncompletedIndices.add(idx);
+      }
+    });
+
+    // Save uncompleted as standalone block descriptors for the tray
+    G.unplacedBlocks = [];
+    G.placed.forEach((pb, idx) => {
+      if (uncompletedIndices.has(idx)) {
+        G.unplacedBlocks.push({ tradeIdx: pb.tradeIdx, shapeIdx: pb.shapeIdx, layerIdx: pb.layerIdx, pos: pb.pos });
+      }
+    });
+
+    // ── Step 2: remove uncompleted from placed; remap executed indices ──
+    const removedCount = uncompletedIndices.size;
+    G.placed = G.placed.filter((_, idx) => !uncompletedIndices.has(idx));
+    let offset = 0;
+    const indexMap = {};
+    for (let i = 0; i < G.placed.length + removedCount; i++) {
+      if (uncompletedIndices.has(i)) { offset++; }
+      else { indexMap[i] = i - offset; }
+    }
+    G.executed = G.executed
+      .filter(e => !uncompletedIndices.has(e.placedIdx))
+      .map(e => ({...e, placedIdx: indexMap[e.placedIdx] ?? e.placedIdx}));
+
+    // ── Step 3: clear ALL frozenKeys for trades being replanned ──
+    // Since replan collects every incomplete block, frozenKeys should be
+    // fully cleared — no incomplete blocks remain after replan starts.
+    if (!(G.frozenKeys instanceof Set)) G.frozenKeys = new Set(G.frozenKeys||[]);
+    G.frozenKeys.clear();
+
+    // ── Step 4: optional reliability improvement ──
+    const relChanged = newRel !== oldRel;
+    if (relChanged) {
+      G.reliability = newRel;
+    }
+
+    // ── Step 5: set replan state ──
+    G.replanWeek = w + 1;  // earliest allowed week = failure week + 1
+    G.planErrors = [];
+    G.phase = 'replanning';
+
+    // ── Step 6: add user-chosen extra weeks, then ensure minimum needed ──
+    const extWeeks = parseInt(document.getElementById('rec-extend-weeks')?.value || '2') || 2;
+    G.numWeeks += extWeeks;  // apply user's chosen extension first
+    // Then ensure the tray blocks actually fit (adds more if still not enough)
+    ensureWeeks(G.replanWeek, G.unplacedBlocks.length);
+
+    const relNote  = relChanged ? ` Reliability: ${oldRel}% → ${newRel}%.` : '';
+    const modeNote = (G.playMode||'level') === 'level'
+      ? ` Includes all cascade-blocked higher-layer blocks.` : '';
+    const extNote  = ` Swimlane extended +${extWeeks} wks → now ${G.numWeeks} total.`;
+    G.execErrors.push({ type:'recovery', week:w,
+      msg:`Wk${w+1}: Replan started — ${removedCount} block(s) returned to tray. Replanning from Wk${w+2}.${extNote}${modeNote}${relNote}` });
+
+    document.getElementById('wkr').classList.remove('on');
+    await pushState();
+    renderAll();
+    renderBlockTray();
+
+  } else {
+    // Do nothing — all incomplete blocks become frozen.
+    // They will NOT execute in future weeks until a replan is done.
+    if (!(G.frozenKeys instanceof Set)) G.frozenKeys = new Set(G.frozenKeys||[]);
+    // Freeze only blocks in current or past weeks that are not completed.
+    // Future-week blocks are not yet due — freezing them causes false alarms.
+    G.placed.forEach(pb => {
+      if (pb.week <= G.currentWeek && !G.completedKeys.has(modelKey(pb))) {
+        G.frozenKeys.add(modelKey(pb));
+      }
+    });
+    const rem = G.frozenKeys.size;
+    G.execErrors.push({ type:'recovery', week:G.currentWeek,
+      msg:`Wk${G.currentWeek+1}: No recovery — ${rem} block(s) frozen across affected trades. Must replan to continue.` });
+    document.getElementById('recovery-box').classList.add('hidden');
+    document.getElementById('continue-btn').classList.remove('hidden');
+    await pushState();
+  }
+}
+
+async function closeReport() {
+  document.getElementById('wkr').classList.remove('on');
+  // Only advance week if still in executing phase (replan sends back to planning)
+  if (G.phase !== 'executing') return;
+  G.currentWeek++;
+
+  // Project is complete ONLY when every model block is in completedKeys
+  if (allBlocksDone()) { await finishGame(); return; }
+
+  // Auto-extend swimlane for any remaining incomplete blocks
+  const prevNum = G.numWeeks;
+  autoExtend();
+  if (G.numWeeks > prevNum) {
+    const remBlocks = totalModelBlocks() - totalCompleted();
+    G.execErrors.push({ type:'recovery', week:G.currentWeek-1,
+      msg:`Swimlane extended to Wk${G.numWeeks} — ${remBlocks} block(s) still incomplete.` });
+  }
+
+  await pushState();
+  renderAll();
+}
+
+// ── Build final analysis data ──────────────────────────
+function buildAnalysis() {
+  const completedSet = G.completedKeys instanceof Set ? G.completedKeys : new Set(G.completedKeys||[]);
+  const validPpc     = G.ppcByWeek.filter(p => p !== undefined);
+  const weeksRun     = validPpc.length;
+  const avgPpc       = weeksRun > 0 ? Math.round(validPpc.reduce((a,b)=>a+b,0)/weeksRun) : 0;
+  const plannedWeeks = G.numWeeks; // final numWeeks (may have been extended)
+  const totalBlocks  = totalModelBlocks();
+  const doneBlocks   = totalCompleted();
+
+  // ── Helper: extract trade name from an execErrors message ──
+  // Messages are like:
+  //   "TradeName Wk3: ShapeName failed — Cause."         (type:'exec')
+  //   "Mode 1 · TradeName Wk3: ShapeName blocked…"       (type:'logic')
+  //   "TradeName Wk3: ShapeName frozen…"                  (type:'logic')
+  function tradeFromMsg(msg) {
+    // Strip leading "Mode N · " prefix if present
+    const stripped = msg.replace(/^Mode \d+ · /, '');
+    // Trade name is everything before " Wk"
+    const m = stripped.match(/^(.+?) Wk\d+:/);
+    return m ? m[1].trim() : null;
+  }
+
+  // ── Per-week stats sourced directly from G.execErrors ──
+  // type:'exec'   = 1 reliability failure per entry
+  // type:'logic'  = 1 blocked block per entry
+  // planned+done derive from G.placed and G.ppcByWeek (unchanged)
+  const weekStats = [];
+  for (let wi = 0; wi < G.numWeeks; wi++) {
+    if (G.ppcByWeek[wi] === undefined) continue;
+    // Use snapshot values captured at execution time — unaffected by replanning
+    const placed  = (G.plannedByWeek && G.plannedByWeek[wi] !== undefined)
+                    ? G.plannedByWeek[wi]
+                    : G.placed.filter(p => p.week === wi).length;
+    const done    = (G.doneByWeek && G.doneByWeek[wi] !== undefined)
+                    ? G.doneByWeek[wi]
+                    : 0;
+    const failed  = G.execErrors.filter(e => e.week === wi && e.type === 'exec').length;
+    const blocked = G.execErrors.filter(e => e.week === wi && e.type === 'logic').length;
+    const ppc     = G.ppcByWeek[wi];
+    const util    = G.cap > 0 ? Math.round(Math.min(done, G.cap) / G.cap * 100) : 0;
+    weekStats.push({ week: wi+1, placed, done, failed, blocked, util, ppc });
+  }
+
+  // Variability events
+  const varEvents = G.execErrors.filter(e => e.type === 'exec');
+
+  // Recovery actions
+  const recoveryActions = G.execErrors.filter(e => e.type === 'recovery');
+  const replanCount    = recoveryActions.filter(e => e.msg.includes('Replan started')).length;
+  const doNothingCount = recoveryActions.filter(e => e.msg.includes('No recovery')).length;
+  const extendCount    = recoveryActions.filter(e => e.msg.includes('Swimlane extended') || e.msg.includes('extended +')).length;
+
+  // Totals
+  const totalPlanned = weekStats.reduce((s, w) => s + w.placed, 0);
+  const totalDone    = weekStats.reduce((s, w) => s + w.done, 0);
+  const totalFailed  = weekStats.reduce((s, w) => s + w.failed, 0);
+  const totalBlocked = weekStats.reduce((s, w) => s + w.blocked, 0);
+  const avgUtil      = weeksRun > 0 ? Math.round(weekStats.reduce((s,w)=>s+w.util,0)/weeksRun) : 0;
+
+  // ── Per-trade stats sourced from G.execErrors ──
+  const tradeNames = G.trades.map(t => t.name);
+  const tradeStats = G.trades.map((tr, ti) => {
+    const trModel = G.model.flatMap(l => l.filter(b => b.tradeIdx === ti));
+    const planned = trModel.length;
+    if (planned === 0) return null;
+    const done    = trModel.filter(b => completedSet.has(modelKey(b))).length;
+    // Count failure and blocked entries for this trade from the event log
+    const failed  = G.execErrors.filter(e => e.type === 'exec'  && tradeFromMsg(e.msg) === tr.name).length;
+    const blocked = G.execErrors.filter(e => e.type === 'logic' && tradeFromMsg(e.msg) === tr.name).length;
+    return { name: tr.name, color: tr.color, short: tr.short, planned, done, failed, blocked };
+  }).filter(Boolean);
+
+  // Original planned weeks (before any extension)
+  // We can infer: original numWeeks = placed blocks distributed, first plan
+  // Best proxy: the week of the last originally-placed block or G.numWeeks
+  const origWeeks = G.numWeeks; // actual used
+  const modeLabel = (G.playMode||'level') === 'level' ? 'Mode 1 — Level by Level' : 'Mode 2 — Sequential Weeks';
+
+  // Completion Rate: completed / total planned
+  const completionRate = totalPlanned > 0
+    ? Math.round(doneBlocks / totalPlanned * 100) : 0;
+
+  // Recovery Effectiveness: replans / (replans + doNothings)
+  const totalResponses = replanCount + doNothingCount;
+  const recoveryEff = totalResponses > 0
+    ? Math.round(replanCount / totalResponses * 100) : 100;
+
+  // Constraint Index: blocked / completed
+  const constraintIdx = doneBlocks > 0
+    ? (totalBlocked / doneBlocks).toFixed(2) : '0.00';
+
+  // Optimised Schedule: minimum weeks with no failures, no blocking, correct sequence, full capacity
+  // Mode 1: each layer must fully complete before the next starts → ceil(layer.length / cap) per layer
+  // Mode 2: layers can mix within a week (L(N) same or earlier week as L(N+1)) → pack greedily
+  function computeOptimalSchedule() {
+    const mode = G.playMode || 'level';
+    const cap  = Math.max(1, G.cap || 1);
+    const placement = [];
+    let weekCursor = 0;
+    if (mode === 'level') {
+      // Each layer fills as many weeks as needed, then next layer starts
+      G.model.forEach((layer, li) => {
+        const rem = [...layer];
+        while (rem.length > 0) {
+          rem.splice(0, cap).forEach(mb =>
+            placement.push({ ...mb, week: weekCursor, row: mb.tradeIdx }));
+          weekCursor++;
+        }
+      });
+    } else {
+      // Mode 2: pack each layer sequentially (L1 first, then L2 etc.)
+      // Within a week blocks from one layer fill to cap, then next layer continues
+      G.model.forEach((layer, li) => {
+        const rem = [...layer];
+        while (rem.length > 0) {
+          rem.splice(0, cap).forEach(mb =>
+            placement.push({ ...mb, week: weekCursor, row: mb.tradeIdx }));
+          weekCursor++;
+        }
+      });
+    }
+    return { weeks: weekCursor, placement };
+  }
+  const optResult    = computeOptimalSchedule();
+  const optWeeks     = optResult.weeks;
+  const optPlacement = optResult.placement;
+
+  return { weekStats, varEvents, recoveryActions, replanCount, doNothingCount, extendCount,
+           totalPlanned, totalDone, totalFailed, totalBlocked,
+           avgPpc, avgUtil, weeksRun, plannedWeeks, totalBlocks, doneBlocks,
+           tradeStats, modeLabel, reliability: G.reliability || 80,
+           recoveryEff, constraintIdx, completionRate,
+           optWeeks, optPlacement };
+}
+
+// ── Generate recommendations based on data ──────────────
+function buildRecommendations(a) {
+  const recs = [];
+
+  // PPC
+  if (a.avgPpc < 60) {
+    recs.push({ cls:'red', title:'Critical: Low Plan Completion Rate',
+      body:`Average PPC of ${a.avgPpc}% is well below the 85% target. The project suffered significant unplanned work and failures. Immediate action is needed to improve trade reliability and planning quality before the next project.` });
+  } else if (a.avgPpc < 80) {
+    recs.push({ cls:'', title:`Improve Plan Reliability (PPC ${a.avgPpc}%)`,
+      body:`Average PPC of ${a.avgPpc}% falls short of the 85% industry benchmark. Focus on identifying root causes of weekly failures and removing constraints before committing to the weekly plan.` });
+  } else {
+    recs.push({ cls:'green', title:`Strong Plan Completion Rate (PPC ${a.avgPpc}%)`,
+      body:`Average PPC of ${a.avgPpc}% meets or exceeds the 85% benchmark. Continue the disciplined Last Planner approach to sustain this performance.` });
+  }
+
+  // Reliability
+  if (a.reliability < 70) {
+    recs.push({ cls:'red', title:'Increase Trade Reliability',
+      body:`At ${a.reliability}% reliability, nearly 1 in 3 work packages failed. Invest in constraint removal — material delivery, crew readiness, equipment availability — before committing blocks to the weekly plan. Consider reliability improvement as the #1 recovery lever.` });
+  } else if (a.reliability < 85) {
+    recs.push({ cls:'', title:'Strengthen Trade Reliability',
+      body:`Reliability of ${a.reliability}% caused repeated failures requiring replanning. Target 90%+ by tightening look-ahead planning, resolving constraints 3–4 weeks ahead, and using shorter work packages to reduce exposure.` });
+  }
+
+  // Replanning behaviour
+  if (a.doNothingCount > 0 && a.replanCount === 0) {
+    recs.push({ cls:'red', title:'Always Replan After Failures — Never Do Nothing',
+      body:`"Do Nothing" was chosen ${a.doNothingCount} time(s) with no replanning. This caused blocks to carry forward unresolved, compounding delays. Best practice: trigger a replan immediately after any failure to reschedule work into the earliest available week.` });
+  } else if (a.doNothingCount > 1) {
+    recs.push({ cls:'', title:'Reduce "Do Nothing" Responses',
+      body:`"Do Nothing" was chosen ${a.doNothingCount} time(s). While occasionally acceptable, repeated deferrals compound schedule impact. Aim to replan within 1 week of any failure.` });
+  }
+  if (a.replanCount > 0) {
+    recs.push({ cls:'blue', title:'Recovery Actions Were Taken',
+      body:`${a.replanCount} replan(s) were executed during the project. Early replanning limits schedule impact — the sooner recovery is initiated after a failure, the fewer downstream blocks are affected.` });
+  }
+
+  // Blocked weeks
+  if (a.totalBlocked > 0) {
+    recs.push({ cls:'', title:'Address Prerequisite Blocking',
+      body:`${a.totalBlocked} block(s) were prevented from executing due to unmet layer prerequisites. Improve look-ahead planning to ensure lower-layer work is completed before higher-layer blocks are committed to the weekly plan.` });
+  }
+
+  // Week extensions
+  if (a.extendCount > 0) {
+    recs.push({ cls:'', title:'Improve Initial Schedule Buffer',
+      body:`The schedule was extended ${a.extendCount} time(s) during execution. Build adequate float into the initial plan — add 15–20% buffer weeks above the theoretical minimum to absorb reliability variability without impacting the project end date.` });
+  }
+
+  // Utilisation
+  if (a.avgUtil < 60) {
+    recs.push({ cls:'red', title:'Low Resource Utilisation',
+      body:`Average utilisation of ${a.avgUtil}% indicates significant capacity waste, likely due to blocked or frozen trades sitting idle. Improve constraint removal and replanning speed to keep capacity productive.` });
+  } else if (a.avgUtil < 80) {
+    recs.push({ cls:'', title:'Improve Resource Utilisation',
+      body:`Average utilisation of ${a.avgUtil}% leaves room for improvement. Review week-by-week capacity usage and ensure available slots are filled with ready work during replanning.` });
+  }
+
+  // Optimised schedule comparison
+  const optRatio = a.optWeeks > 0 ? a.weeksRun / a.optWeeks : 1;
+  if (optRatio > 1.5) {
+    recs.push({ cls:'red', title:`Project Took ${a.weeksRun} Weeks vs Optimal ${a.optWeeks} Weeks`,
+      body:`The project ran ${a.weeksRun - a.optWeeks} weeks longer than the theoretical optimum. Failures, blocking, and do-nothing responses compounded delays significantly. Focus on reliability improvement and faster recovery to close this gap.` });
+  } else if (optRatio > 1.1) {
+    recs.push({ cls:'', title:`Schedule ${a.weeksRun} Weeks — ${a.weeksRun - a.optWeeks} Week(s) Above Optimal`,
+      body:`With no failures or blocking the project could have finished in ${a.optWeeks} weeks. Improving reliability and constraint removal will help close this gap in the next project.` });
+  } else {
+    recs.push({ cls:'green', title:`Excellent Schedule — Only ${a.weeksRun - a.optWeeks} Week(s) Above Optimal`,
+      body:`The project finished very close to the theoretical optimum of ${a.optWeeks} weeks. High reliability and effective recovery kept schedule slippage minimal.` });
+  }
+
+  // Recovery Effectiveness
+  if (a.recoveryEff < 50 && (a.replanCount + a.doNothingCount) > 0) {
+    recs.push({ cls:'red', title:`Low Recovery Effectiveness (${a.recoveryEff}%) — Too Many "Do Nothing" Responses`,
+      body:`When failures occurred, "Do Nothing" was chosen more often than replanning. This compounded delays. Best practice is to replan immediately after every failure to reschedule lost work into the earliest available week.` });
+  } else if (a.recoveryEff === 100 && a.replanCount > 0) {
+    recs.push({ cls:'green', title:'Excellent Recovery Discipline — Always Replanned After Failures',
+      body:`Every failure was followed by a replan rather than a "Do Nothing" response. This is the gold standard for Last Planner recovery and minimises schedule impact from variability.` });
+  }
+
+  // Constraint Index
+  const ci = parseFloat(a.constraintIdx);
+  if (ci > 0.2) {
+    recs.push({ cls:'red', title:`High Constraint Index (${a.constraintIdx}) — Blocking Is a Major Issue`,
+      body:`More than 1 block was blocked for every 5 completed. Prerequisite failures (frozen trades, layer sequencing) consumed significant capacity. Strengthen the 3–6 week look-ahead to identify and remove constraints before blocks enter the weekly plan.` });
+  } else if (ci > 0.1) {
+    recs.push({ cls:'', title:`Moderate Constraint Index (${a.constraintIdx}) — Some Blocking Occurred`,
+      body:`Some capacity was lost to blocked blocks. Review whether layer sequencing was planned correctly and whether trade dependencies were flagged early enough in the look-ahead.` });
+  } else if (ci === 0) {
+    recs.push({ cls:'green', title:'Zero Constraint Index — No Blocking',
+      body:'No blocks were prevented by prerequisite failures. Excellent prerequisite management and sequencing throughout the project.' });
+  }
+
+  // Regular review
+  recs.push({ cls:'blue', title:'Conduct Regular Last Planner Reviews',
+    body:`Hold weekly Last Planner meetings to review PPC, identify failure causes (not just failure counts), and update the 6-week look-ahead. Tracking failure reasons (rather than just outcomes) is the foundation of continuous improvement.` });
+
+  // Trade-specific
+  const worstTrade = [...(a.tradeStats)].sort((a,b)=>b.failed-a.failed)[0];
+  if (worstTrade && worstTrade.failed > 0) {
+    recs.push({ cls:'', title:`Focus on ${worstTrade.name} — Highest Failure Count`,
+      body:`${worstTrade.name} had the most failures (${worstTrade.failed} block(s)). Prioritise constraint removal, crew reliability and material readiness for this trade in the next project.` });
+  }
+
+  return recs;
+}
+
+// ── Build target model HTML for report ──────────────────
+function buildReportTM() {
+  let html = '<div class="rtm-wrap">';
+  // Layers in display order (L1 at bottom → highest at top, reverse for display)
+  const layers = [...G.model].reverse();
+  layers.forEach((layer, revLi) => {
+    const li = G.model.length - 1 - revLi;
+    html += `<div class="rtm-layer"><div class="rtm-lbl">L${li+1}</div>`;
+    layer.forEach(mb => {
+      const tr   = G.trades[mb.tradeIdx];
+      const done = G.completedKeys instanceof Set
+        ? G.completedKeys.has(modelKey(mb))
+        : new Set(G.completedKeys||[]).has(modelKey(mb));
+      html += `<div class="rtm-chip${done?' done':''}"
+        style="background:${tr.color}18;border-color:${tr.color};color:${tr.color}"
+        title="${tr.name} — L${li+1} — ${SHAPE_NAMES[mb.shapeIdx]}"
+      >${SHAPES[mb.shapeIdx]}</div>`;
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+// ── Build swimlane HTML for report ──────────────────────
+function buildReportSwimlane() {
+  const completedSet = G.completedKeys instanceof Set ? G.completedKeys : new Set(G.completedKeys||[]);
+  const frozenSet    = G.frozenKeys    instanceof Set ? G.frozenKeys    : new Set(G.frozenKeys||[]);
+
+  // Only show weeks that were executed (have a ppcByWeek entry) or have placed blocks
+  const weeksToShow = [];
+  for (let w = 0; w < G.numWeeks; w++) {
+    if (G.ppcByWeek[w] !== undefined || G.placed.some(p => p.week === w)) weeksToShow.push(w);
+  }
+
+  // Trade row order: highest layer first (same as live swimlane)
+  const tradeTopLayer = G.trades.map((_, tIdx) => {
+    let top = -1;
+    G.model.forEach((layer, li) => { if (layer.some(b => b.tradeIdx === tIdx)) top = li; });
+    return top;
+  });
+  const tradeRowOrder = G.trades.map((_, i) => i)
+    .filter(i => G.placed.some(p => p.row === i) || G.model.some(l => l.some(b => b.tradeIdx === i)))
+    .sort((a, b) => tradeTopLayer[b] - tradeTopLayer[a]);
+
+  let h = '<div class="rsl-wrap">';
+
+  // Header row
+  h += '<div class="rsl-hdr">';
+  h += '<div class="rsl-th">TRADE</div>';
+  weeksToShow.forEach(w => {
+    const isPast = G.ppcByWeek[w] !== undefined;
+    h += `<div class="rsl-wh${isPast?' past':''}">Wk ${w+1}</div>`;
+  });
+  h += '</div>';
+
+  // Trade rows
+  tradeRowOrder.forEach(r => {
+    const tr = G.trades[r];
+    if (!tr) return;
+    h += '<div class="rsl-row">';
+    h += `<div class="rsl-lbl"><span style="display:inline-block;width:8px;height:8px;background:${tr.color};border-radius:2px;margin-right:4px"></span><span style="font-size:9px;font-weight:600">${tr.short}</span><br><span style="font-size:7px;color:var(--muted)">${tr.name}</span></div>`;
+
+    weeksToShow.forEach(w => {
+      const isPast = G.ppcByWeek[w] !== undefined;
+      h += `<div class="rsl-cell${isPast?' past':''}">`;
+
+      const blocksHere = G.placed.map((pb, idx) => ({pb, idx})).filter(({pb}) => pb.row === r && pb.week === w);
+      blocksHere.forEach(({pb, idx}) => {
+        // Find last exec entry for this block
+        const execEntries = G.executed.filter(e => e.placedIdx === idx);
+        const exec = execEntries.length ? execEntries[execEntries.length - 1] : null;
+        const isFrozen = frozenSet.has(modelKey(pb));
+        let cls = '';
+        let title = '';
+        if (!isPast) {
+          cls = isFrozen ? 'frozen' : '';
+          title = isFrozen ? 'Frozen — awaiting replan' : 'Planned';
+        } else if (!exec) {
+          cls = ''; title = 'Planned (no exec record)';
+        } else if (exec.blocked) {
+          cls = 'blk'; title = 'Blocked (prereq not met)';
+        } else if (!exec.ok) {
+          cls = 'fail'; title = 'Failed (reliability)';
+        } else {
+          cls = 'ok'; title = 'Completed';
+        }
+        h += `<div class="rsl-blk ${cls}"
+          style="background:${tr.color}22;border-color:${tr.color};color:${tr.color}"
+          title="${tr.name} — ${SHAPE_NAMES[pb.shapeIdx]} — ${title}"
+        >${SHAPES[pb.shapeIdx]}</div>`;
+      });
+
+      // Cap bar
+      const placed = G.plannedByWeek && G.plannedByWeek[w] !== undefined ? G.plannedByWeek[w] : blocksHere.length;
+      const done   = G.doneByWeek   && G.doneByWeek[w]   !== undefined ? G.doneByWeek[w]   : blocksHere.filter(({pb,idx}) => { const e = G.executed.find(ex => ex.placedIdx===idx); return e&&e.ok; }).length;
+      const capPct = G.cap > 0 ? Math.min(blocksHere.length / G.cap * 100, 100) : 0;
+      const capCol = isPast
+        ? (done/G.cap > .75 ? 'var(--green)' : 'var(--accent)')
+        : (blocksHere.length > G.cap ? 'var(--red)' : blocksHere.length/G.cap > .75 ? 'var(--accent)' : 'var(--green)');
+      h += `<div class="rsl-cap" style="width:${capPct}%;background:${capCol};position:absolute;bottom:0;left:0"></div>`;
+      h += '</div>';
+    });
+    h += '</div>';
+  });
+
+  // PPC/Util row
+  h += '<div class="rsl-ppc"><div class="rsl-th" style="font-size:7px;padding:4px 6px">PPC / UTIL</div>';
+  weeksToShow.forEach(w => {
+    const ppc  = G.ppcByWeek[w];
+    const plan = G.plannedByWeek && G.plannedByWeek[w] !== undefined ? G.plannedByWeek[w] : G.placed.filter(p=>p.week===w).length;
+    const done = G.doneByWeek   && G.doneByWeek[w]   !== undefined ? G.doneByWeek[w]   : 0;
+    const util = G.cap > 0 ? Math.round(Math.min(done, G.cap) / G.cap * 100) : 0;
+    const pC = ppc === undefined ? 'var(--muted)' : ppc>=75 ? 'var(--green)' : ppc>=50 ? 'var(--accent)' : 'var(--red)';
+    const uC = util>=75 ? 'var(--green)' : 'var(--accent)';
+    h += `<div class="rsl-ppc-cell">`;
+    if (ppc !== undefined) {
+      h += `<div style="color:${pC};font-weight:700">${ppc}%</div>`;
+      h += `<div style="color:var(--muted);font-size:6px">PPC</div>`;
+      h += `<div style="color:${uC}">${util}%</div>`;
+      h += `<div style="color:var(--muted);font-size:6px">UTIL</div>`;
+    } else {
+      h += `<div style="color:var(--muted)">—</div>`;
+    }
+    h += '</div>';
+  });
+  h += '</div>';
+
+  h += '</div>'; // rsl-wrap
+  return h;
+}
+
+// ── Build optimised swimlane HTML ───────────────────────
+function buildOptimalSwimlane(placement, optWeeks) {
+  if (!placement || !placement.length) return '<div style="color:var(--muted);font-size:10px">No data</div>';
+
+  const weeksToShow = Array.from({length: optWeeks}, (_, i) => i);
+
+  // Trade row order: highest layer first
+  const tradeTopLayer = G.trades.map((_, tIdx) => {
+    let top = -1;
+    G.model.forEach((layer, li) => { if (layer.some(b => b.tradeIdx === tIdx)) top = li; });
+    return top;
+  });
+  const tradeRowOrder = G.trades.map((_, i) => i)
+    .filter(i => placement.some(p => p.tradeIdx === i))
+    .sort((a, b) => tradeTopLayer[b] - tradeTopLayer[a]);
+
+  let h = '<div class="rsl-wrap">';
+
+  // Header
+  h += '<div class="rsl-hdr"><div class="rsl-th">TRADE</div>';
+  weeksToShow.forEach(w => {
+    const cnt = placement.filter(p => p.week === w).length;
+    h += `<div class="rsl-wh" style="background:rgba(16,185,129,.06)">Wk ${w+1}<div style="font-size:7px;color:var(--green)">${cnt}/${G.cap}</div></div>`;
+  });
+  h += '</div>';
+
+  // Trade rows
+  tradeRowOrder.forEach(r => {
+    const tr = G.trades[r];
+    if (!tr) return;
+    h += '<div class="rsl-row">';
+    h += `<div class="rsl-lbl"><span style="display:inline-block;width:8px;height:8px;background:${tr.color};border-radius:2px;margin-right:4px"></span><span style="font-size:9px;font-weight:600">${tr.short}</span><br><span style="font-size:7px;color:var(--muted)">${tr.name}</span></div>`;
+    weeksToShow.forEach(w => {
+      const blocksHere = placement.filter(p => p.row === r && p.week === w);
+      h += `<div class="rsl-cell" style="background:rgba(16,185,129,.04)">`;
+      blocksHere.forEach(pb => {
+        h += `<div class="rsl-blk ok"
+          style="background:${tr.color}22;border-color:${tr.color};color:${tr.color}"
+          title="L${pb.layerIdx+1} · ${tr.name} · ${SHAPE_NAMES[pb.shapeIdx]}"
+        >${SHAPES[pb.shapeIdx]}</div>`;
+      });
+      // Cap bar
+      const capPct = G.cap > 0 ? Math.min(blocksHere.length / G.cap * 100, 100) : 0;
+      h += `<div class="rsl-cap" style="width:${capPct}%;background:var(--green);position:absolute;bottom:0;left:0"></div>`;
+      h += '</div>';
+    });
+    h += '</div>';
+  });
+
+  // Layer legend row
+  h += '<div class="rsl-row" style="background:var(--panel2)">';
+  h += '<div class="rsl-lbl" style="font-size:7px;color:var(--muted);font-family:Space Mono,monospace">LAYER</div>';
+  weeksToShow.forEach(w => {
+    const layers = [...new Set(placement.filter(p => p.week === w).map(p => p.layerIdx))].sort();
+    h += `<div class="rsl-cell" style="justify-content:center;align-items:center">`;
+    layers.forEach(li => {
+      h += `<span style="font-size:7px;font-family:Space Mono,monospace;color:var(--accent);margin:1px">L${li+1}</span>`;
+    });
+    h += '</div>';
+  });
+  h += '</div>';
+
+  // Util row (all 100% in optimal)
+  h += '<div class="rsl-ppc"><div class="rsl-th" style="font-size:7px;padding:4px 6px">UTIL</div>';
+  weeksToShow.forEach(w => {
+    const cnt  = placement.filter(p => p.week === w).length;
+    const util = G.cap > 0 ? Math.round(Math.min(cnt, G.cap) / G.cap * 100) : 0;
+    h += `<div class="rsl-ppc-cell"><div style="color:var(--green);font-weight:700">${util}%</div></div>`;
+  });
+  h += '</div>';
+
+  h += '</div>';
+  return h;
+}
+
+// ── Render the in-game report ────────────────────────────
+function renderReport(a, recs) {
+  const modeTag = a.modeLabel;
+  const date    = new Date().toLocaleDateString('en-GB', {day:'numeric',month:'long',year:'numeric'});
+
+  const kpiColor = v => v >= 80 ? 'green' : v >= 60 ? '' : 'red';
+
+  // KPI cards
+  const schedVsOpt = a.optWeeks > 0 ? Math.round(a.weeksRun / a.optWeeks * 100) : 100;
+  const kpis = [
+    { val: a.doneBlocks,                lbl:'Blocks Completed',        cls:'green' },
+    { val: `${a.completionRate}%`,      lbl:'Completion Rate',         cls: a.completionRate>=90?'green':a.completionRate>=70?'':'red' },
+    { val: a.totalFailed,               lbl:'Blocks Failed',           cls: a.totalFailed>0?'red':'' },
+    { val: a.totalBlocked,              lbl:'Blocks Blocked',          cls: a.totalBlocked>0?'red':'' },
+    { val: `${a.avgPpc}%`,              lbl:'Avg PPC',                 cls: kpiColor(a.avgPpc) },
+    { val: `${a.avgUtil}%`,             lbl:'Avg Utilisation',         cls: kpiColor(a.avgUtil) },
+    { val: `${a.recoveryEff}%`,         lbl:'Recovery Effectiveness',  cls: a.recoveryEff>=80?'green':a.recoveryEff>=50?'':'red' },
+    { val: a.constraintIdx,             lbl:'Constraint Index',        cls: parseFloat(a.constraintIdx)<=0.1?'green':parseFloat(a.constraintIdx)<=0.2?'':'red' },
+    { val: a.replanCount,               lbl:'Replans',                 cls: a.replanCount>0?'blue':'' },
+    { val: a.doNothingCount,            lbl:'Do Nothing',              cls: a.doNothingCount>0?'red':'' },
+    { val: a.extendCount,               lbl:'Week Extensions',         cls: a.extendCount>0?'':'green' },
+    { val: `${a.optWeeks} wks`,         lbl:'Optimised Schedule',      cls: a.weeksRun<=a.optWeeks?'green':'' },
+    { val: `${schedVsOpt}%`,            lbl:'Actual vs Optimal',       cls: schedVsOpt<=110?'green':schedVsOpt<=130?'':'red' },
+  ];
+
+  // Weekly table rows
+  const wRows = a.weekStats.map(w => {
+    const pColor = w.ppc>=80?'var(--green)':w.ppc>=60?'var(--accent)':'var(--red)';
+    const uColor = w.util>=80?'var(--green)':w.util>=60?'var(--accent)':'var(--red)';
+    return `<tr>
+      <td class="num">Wk ${w.week}</td>
+      <td class="num">${w.placed}</td>
+      <td class="num" style="color:var(--green)">${w.done}</td>
+      <td class="num" style="color:${w.failed>0?'var(--red)':'var(--muted)'}">${w.failed}</td>
+      <td class="num" style="color:${w.blocked>0?'var(--orange)':'var(--muted)'}">${w.blocked}</td>
+      <td class="num" style="color:${uColor}">${w.util}%</td>
+      <td class="num" style="color:${pColor};font-weight:700">${w.ppc}%</td>
+    </tr>`;
+  }).join('');
+
+  // Trade table rows
+  const tRows = a.tradeStats.map(t => {
+    const relRate = t.planned > 0 ? Math.round((t.planned - t.failed) / t.planned * 100) : 100;
+    const relColor = relRate >= 85 ? 'var(--green)' : relRate >= 60 ? 'var(--accent)' : 'var(--red)';
+    return `<tr>
+      <td><span style="display:inline-block;width:10px;height:10px;background:${t.color};border-radius:2px;margin-right:6px"></span>${t.name}</td>
+      <td class="num">${t.planned}</td>
+      <td class="num" style="color:var(--green)">${t.done}</td>
+      <td class="num" style="color:${t.failed>0?'var(--red)':'var(--muted)'}">${t.failed}</td>
+      <td class="num" style="color:${t.blocked>0?'var(--orange)':'var(--muted)'}">${t.blocked}</td>
+      <td class="num" style="color:${relColor};font-weight:700">${relRate}%</td>
+    </tr>`;
+  }).join('');
+
+  // Event log rows
+  const allEvents = [...G.execErrors].sort((a,b)=>a.week-b.week);
+  const eRows = allEvents.map(e => {
+    const typeColor = e.type==='exec'?'var(--red)':e.type==='recovery'?'var(--accent)':'var(--accent2)';
+    const typeLabel = e.type==='exec'?'FAILURE':e.type==='recovery'?'RECOVERY':'LOGIC';
+    return `<tr>
+      <td class="num">Wk ${e.week+1}</td>
+      <td><span style="font-family:'Space Mono',monospace;font-size:8px;color:${typeColor};border:1px solid ${typeColor};padding:1px 4px;border-radius:2px">${typeLabel}</span></td>
+      <td style="font-size:10px;color:var(--muted)">${e.msg}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted)">No events recorded</td></tr>';
+
+  // Recommendations
+  const recHtml = recs.map(r =>
+    `<div class="rpt-rec ${r.cls}"><div class="rpt-rec-title">${r.title}</div>${r.body}</div>`
+  ).join('');
+
+  document.getElementById('rpt-content').innerHTML = `
+    <div class="rpt-header">
+      <div class="rpt-title">Project Complete</div>
+      <div class="rpt-sub">Final Analysis Report · ${modeTag} · Generated ${date}</div>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Key Performance Indicators</div>
+      <div class="rpt-kpi-grid">
+        ${kpis.map(k=>`<div class="rpt-kpi ${k.cls}"><div class="rpt-kpi-val">${k.val}</div><div class="rpt-kpi-lbl">${k.lbl}</div></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Weekly Performance Breakdown</div>
+      <table class="rpt-table">
+        <thead><tr><th>Week</th><th>Planned</th><th>Completed</th><th>Failed (Reliability)</th><th>Blocked (Prereq)</th><th>Utilisation</th><th>PPC</th></tr></thead>
+        <tbody>${wRows}</tbody>
+        <tfoot><tr style="background:var(--panel2);font-weight:700">
+          <td>TOTAL</td>
+          <td class="num">${a.totalPlanned}</td>
+          <td class="num" style="color:var(--green)">${a.totalDone}</td>
+          <td class="num" style="color:${a.totalFailed>0?'var(--red)':'var(--muted)'}">${a.totalFailed}</td>
+          <td class="num" style="color:${a.totalBlocked>0?'var(--orange)':'var(--muted)'}">${a.totalBlocked}</td>
+          <td class="num">${a.avgUtil}%</td>
+          <td class="num" style="font-weight:700">${a.avgPpc}%</td>
+        </tr></tfoot>
+      </table>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Trade Performance Summary</div>
+      <table class="rpt-table">
+        <thead><tr><th>Trade</th><th>Planned</th><th>Completed</th><th>Failed (Reliability)</th><th>Blocked (Prereq)</th><th>Reliability Rate</th></tr></thead>
+        <tbody>${tRows}</tbody>
+      </table>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Target Model</div>
+      <div style="margin-bottom:6px;font-size:10px;color:var(--muted)">All blocks in the project model. ✓ faded = completed.</div>
+      ${buildReportTM()}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Swimlane — Final State</div>
+      <div style="margin-bottom:6px;font-size:10px;color:var(--muted)">Each block shown in its scheduled week. Strikethrough = failed · Greyed = blocked · Dashed = frozen.</div>
+      ${buildReportSwimlane()}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Optimised Swimlane — ${a.optWeeks} Weeks (No Failures · No Blocking · Correct Sequence)</div>
+      <div style="margin-bottom:6px;font-size:10px;color:var(--muted)">Theoretical best-case schedule: every block completes first time, capacity fully utilised, correct layer sequence respected.</div>
+      ${buildOptimalSwimlane(a.optPlacement, a.optWeeks)}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Full Event & Action Log</div>
+      <table class="rpt-table">
+        <thead><tr><th>Week</th><th>Type</th><th>Detail</th></tr></thead>
+        <tbody>${eRows}</tbody>
+      </table>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Recommendations for Improvement</div>
+      ${recHtml}
+    </div>
+
+    <div class="rpt-actions">
+      <button class="btn btn-p" onclick="downloadReport()" style="min-width:200px">⬇ Download Report (.docx)</button>
+      <button class="btn" style="min-width:160px;border-color:var(--muted);color:var(--muted)" onclick="doReset()">↺ Play Again</button>
+    </div>
+  `;
+}
+
+// ── Generate DOCX download ───────────────────────────────
+async function downloadReport() {
+  const a    = buildAnalysis();
+  const recs = buildRecommendations(a);
+  const date = new Date().toLocaleDateString('en-GB', {day:'numeric',month:'long',year:'numeric'});
+
+  // Build plain text content for a Blob download (HTML → readable doc)
+  // We generate a self-contained HTML file styled for print/save
+  const lines = [];
+  const h = (t,l=1) => lines.push(`<h${l}>${t}</h${l}>`);
+  const p = t => lines.push(`<p>${t}</p>`);
+  const br = () => lines.push('<br>');
+
+  lines.push(`<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>Last Planner Project Report</title>
+<style>
+  body{font-family:Arial,sans-serif;max-width:850px;margin:40px auto;color:#1a1a1a;font-size:12px;line-height:1.6}
+  h1{font-size:24px;color:#b45309;border-bottom:3px solid #b45309;padding-bottom:8px;margin-top:0}
+  h2{font-size:16px;color:#b45309;border-bottom:1px solid #e5e7eb;padding-bottom:4px;margin-top:28px}
+  h3{font-size:13px;color:#374151}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:11px}
+  th{background:#f3f4f6;padding:6px 10px;border:1px solid #d1d5db;text-align:left;font-weight:600}
+  td{padding:6px 10px;border:1px solid #d1d5db}
+  tr:nth-child(even) td{background:#fafafa}
+  .kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+  .kpi{background:#fef3c7;border:1px solid #fde68a;padding:10px;text-align:center;border-radius:4px}
+  .kpi-val{font-size:22px;font-weight:700;color:#b45309}
+  .kpi-lbl{font-size:9px;color:#6b7280;text-transform:uppercase;letter-spacing:1px}
+  .rec{border-left:3px solid #b45309;padding:8px 14px;margin:8px 0;background:#fffbeb}
+  .rec-title{font-weight:700;margin-bottom:3px}
+  .ok{color:#059669}.bad{color:#dc2626}.warn{color:#d97706}
+  @media print{body{margin:20px}}
+</style></head><body>`);
+
+  h('Last Planner System — Project Final Report');
+  p(`<strong>Mode:</strong> ${a.modeLabel} &nbsp;|&nbsp; <strong>Date:</strong> ${date}`);
+
+  h('Key Performance Indicators', 2);
+  lines.push('<div class="kpi-grid">');
+  const dlSchedVsOpt = a.optWeeks > 0 ? Math.round(a.weeksRun / a.optWeeks * 100) : 100;
+  const kpis = [
+    ['Blocks Completed',       a.doneBlocks,                    ''],
+    ['Completion Rate',        a.completionRate+'%',            a.completionRate>=90?'ok':a.completionRate>=70?'warn':'bad'],
+    ['Blocks Failed',          a.totalFailed,                   a.totalFailed>0?'bad':'ok'],
+    ['Blocks Blocked',         a.totalBlocked,                  a.totalBlocked>0?'bad':'ok'],
+    ['Avg PPC',                a.avgPpc+'%',                    a.avgPpc>=80?'ok':a.avgPpc>=60?'warn':'bad'],
+    ['Avg Utilisation',        a.avgUtil+'%',                   a.avgUtil>=80?'ok':a.avgUtil>=60?'warn':'bad'],
+    ['Recovery Effectiveness', a.recoveryEff+'%',               a.recoveryEff>=80?'ok':a.recoveryEff>=50?'warn':'bad'],
+    ['Constraint Index',       a.constraintIdx,                 parseFloat(a.constraintIdx)<=0.1?'ok':parseFloat(a.constraintIdx)<=0.2?'warn':'bad'],
+    ['Optimised Schedule',     a.optWeeks+' wks',               a.weeksRun<=a.optWeeks?'ok':''],
+    ['Actual vs Optimal',      dlSchedVsOpt+'%',                dlSchedVsOpt<=110?'ok':dlSchedVsOpt<=130?'warn':'bad'],
+    ['Replans',                a.replanCount,                   ''],
+    ['Do Nothing',             a.doNothingCount,                a.doNothingCount>0?'bad':'ok'],
+    ['Week Extensions',        a.extendCount,                   a.extendCount>0?'warn':'ok'],
+  ];
+  kpis.forEach(([lbl,val,cls]) => lines.push(`<div class="kpi"><div class="kpi-val ${cls}">${val}</div><div class="kpi-lbl">${lbl}</div></div>`));
+  lines.push('</div>');
+
+  h('Weekly Performance Breakdown', 2);
+  lines.push('<table><thead><tr><th>Week</th><th>Planned</th><th>Completed</th><th>Failed (Reliability)</th><th>Blocked (Prereq)</th><th>Utilisation</th><th>PPC</th></tr></thead><tbody>');
+  a.weekStats.forEach(w => lines.push(`<tr><td>Wk ${w.week}</td><td>${w.placed}</td><td class="ok">${w.done}</td><td class="${w.failed>0?'bad':''}">${w.failed}</td><td class="${w.blocked>0?'warn':''}">${w.blocked}</td><td>${w.util}%</td><td class="${w.ppc>=80?'ok':w.ppc>=60?'warn':'bad'}">${w.ppc}%</td></tr>`));
+  lines.push(`<tr style="font-weight:700;background:#f3f4f6"><td>TOTAL</td><td>${a.totalPlanned}</td><td class="ok">${a.totalDone}</td><td class="${a.totalFailed>0?'bad':''}">${a.totalFailed}</td><td class="${a.totalBlocked>0?'warn':''}">${a.totalBlocked}</td><td>${a.avgUtil}%</td><td>${a.avgPpc}%</td></tr>`);
+  lines.push('</tbody></table>');
+
+  h('Trade Performance Summary', 2);
+  lines.push('<table><thead><tr><th>Trade</th><th>Planned</th><th>Completed</th><th>Failed (Reliability)</th><th>Blocked (Prereq)</th><th>Reliability Rate</th></tr></thead><tbody>');
+  a.tradeStats.forEach(t => {
+    const relRate = t.planned > 0 ? Math.round((t.planned - t.failed) / t.planned * 100) : 100;
+    lines.push(`<tr><td>${t.name}</td><td>${t.planned}</td><td class="ok">${t.done}</td><td class="${t.failed>0?'bad':''}">${t.failed}</td><td class="${t.blocked>0?'warn':''}">${t.blocked}</td><td class="${relRate>=85?'ok':relRate>=60?'warn':'bad'}">${relRate}%</td></tr>`);
+  });
+  lines.push('</tbody></table>');
+
+  h('Full Event & Action Log', 2);
+  lines.push('<table><thead><tr><th>Week</th><th>Type</th><th>Detail</th></tr></thead><tbody>');
+  const evts = [...G.execErrors].sort((x,y)=>x.week-y.week);
+  if (evts.length === 0) lines.push('<tr><td colspan="3">No events recorded</td></tr>');
+  evts.forEach(e => {
+    const lbl = e.type==='exec'?'FAILURE':e.type==='recovery'?'RECOVERY':'LOGIC';
+    lines.push(`<tr><td>Wk ${e.week+1}</td><td>${lbl}</td><td>${e.msg}</td></tr>`);
+  });
+  lines.push('</tbody></table>');
+
+  h('Recommendations for Improvement', 2);
+  recs.forEach(r => lines.push(`<div class="rec"><div class="rec-title">${r.title}</div>${r.body}</div>`));
+
+  lines.push('</body></html>');
+
+  const blob = new Blob([lines.join('\n')], {type:'text/html'});
+  const url  = URL.createObjectURL(blob);
+  const a2   = document.createElement('a');
+  a2.href    = url;
+  a2.download = `LPS-Report-${date.replace(/ /g,'-')}.html`;
+  a2.click();
+  URL.revokeObjectURL(url);
+}
+
+async function finishGame() {
+  G.phase = 'done';
+  await pushState(); renderAll();
+  const a    = buildAnalysis();
+  const recs = buildRecommendations(a);
+  renderReport(a, recs);
+  document.getElementById('winscr').classList.add('on');
+}
+
+// ══════════════════════════════════════════════════════
+//  VARIABILITY
+// ══════════════════════════════════════════════════════
+function showVarAlert(ev) {
+  document.getElementById('vb').innerHTML = `<strong>${ev.name}</strong>: ${ev.desc}`;
+  const a = document.getElementById('varalert'); a.classList.add('on');
+  setTimeout(() => a.classList.remove('on'), 4500);
+}
+
+// ══════════════════════════════════════════════════════
+//  RESET
+// ══════════════════════════════════════════════════════
+async function doRestartPlanning() {
+  if (ME.role !== 'admin') return;
+  if (!confirm('Clear all placed blocks and restart planning with the same model and settings?')) return;
+  // Preserve model config
+  const model       = G.model;
+  const trades      = G.trades;
+  const cap         = G.cap;
+  const reliability = G.reliability;
+  const playMode    = G.playMode;
+  const origWeeks   = G.numWeeks;
+  // Reset to fresh state
+  G = freshState();
+  G.completedKeys = new Set();
+  G.frozenKeys    = new Set();
+  // Restore model config
+  G.model       = model;
+  G.trades      = trades;
+  G.cap         = cap;
+  G.reliability = reliability;
+  G.playMode    = playMode;
+  G.numWeeks    = origWeeks;
+  G.phase       = 'planning';
+  document.getElementById('winscr').classList.remove('on');
+  document.getElementById('wkr').classList.remove('on');
+  document.getElementById('bmodal').classList.remove('on');
+  document.getElementById('model-editor-section').classList.remove('hidden');
+  await pushState();
+  renderAll();
+  renderModelEditor();
+}
+
+async function doReset() {
+  if (ME.role !== 'admin') return;
+  document.getElementById('winscr').classList.remove('on');
+  document.getElementById('wkr').classList.remove('on');
+  document.getElementById('bmodal').classList.remove('on');
+  G = freshState(); G.completedKeys = new Set(); G.frozenKeys = new Set();
+  await pushState();
+  renderHeader(); renderUI();
+}
+
+// ══════════════════════════════════════════════════════
+//  LOADING
+// ══════════════════════════════════════════════════════
+function showLoading(txt='Loading…') {
+  document.getElementById('loading-text').textContent = txt;
+  document.getElementById('loading').classList.remove('hidden');
+}
+function hideLoading() { document.getElementById('loading').classList.add('hidden'); }
+</script>
+</body>
+</html>
